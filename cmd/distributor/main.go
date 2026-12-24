@@ -50,6 +50,8 @@ func run(cmd string) error {
 	dry := fs.Bool("dry-run", false, "预演")
 	init := fs.Bool("init", false, "允许空历史首发")
 	local := fs.Bool("test-loopback", false, "允许测试回环 HTTP")
+	archive := fs.String("archive", "", "整包 ZIP 输出路径")
+	proxy := fs.String("github-proxy", os.Getenv("DIST_GITHUB_PROXY"), "GitHub 公开附件加速地址")
 	only := fs.String("project", "", "指定项目")
 	health := fs.String("health-url", "http://127.0.0.1:8080/healthz", "存活检查地址")
 	fs.Bool("json", true, "输出 JSON 摘要")
@@ -63,7 +65,7 @@ func run(cmd string) error {
 	keys := strings.Fields(os.Getenv("DIST_PUBLIC_KEYS"))
 	switch cmd {
 	case "help", "--help", "-h":
-		fmt.Println("distributor validate | publish | sync | agent | verify | verify-dist | push | clean | health | version")
+		fmt.Println("distributor validate | publish | sync | agent | verify | verify-dist | bundle | push | clean | health | version")
 		fs.PrintDefaults()
 	case "version":
 		fmt.Println(version)
@@ -77,6 +79,11 @@ func run(cmd string) error {
 		if r.StatusCode != 204 {
 			return errors.New("未存活")
 		}
+	case "bundle":
+		if *archive == "" || *root == "" || *only == "" {
+			return errors.New("需要 --archive、--out 和 --project")
+		}
+		return (dist.Publisher{Policy: pol, Root: *root, Keys: keys}).Bundle(*only, *archive)
 	case "verify-dist":
 		idx, e := (dist.Publisher{Root: *root, Keys: keys}).Verify()
 		if e == nil {
@@ -128,7 +135,7 @@ func run(cmd string) error {
 					return errors.New("DIST_HTTPS 需要 true 或 false")
 				}
 			}
-			o := dist.RepositoryOptions{Repo: *repo, Node: *node, Data: *data, PublicKey: *pub, HTTPS: cmd == "agent" && *https}
+			o := dist.RepositoryOptions{GitHubProxy: *proxy, Repo: *repo, Node: *node, Data: *data, PublicKey: *pub, HTTPS: cmd == "agent" && *https}
 			if extra := os.Getenv("DIST_EXTRA_HOSTS"); extra != "" {
 				o.ExtraHosts = strings.Split(extra, ",")
 			}
@@ -142,6 +149,9 @@ func run(cmd string) error {
 			}
 			var c dist.Config
 			c, e = dist.ReadConfig(*conf)
+			if *proxy != "" {
+				c.GitHubProxy = *proxy
+			}
 			if e == nil {
 				a, e = dist.New(c)
 			}

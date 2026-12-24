@@ -27,6 +27,16 @@ func valid(file, hash string, size int64) bool {
 	return e == nil && h == hash && size == n
 }
 func (p Policy) download(u, tmp, hash string, size int64) error {
+	var err error
+	for _, route := range p.routes(u) {
+		err = p.downloadRoute(route, tmp, hash, size)
+		if err == nil {
+			return nil
+		}
+	}
+	return err
+}
+func (p Policy) downloadRoute(u, tmp, hash string, size int64) error {
 	tag, _ := os.ReadFile(tmp + ".etag")
 	var start int64
 	if st, e := os.Lstat(tmp); e == nil {

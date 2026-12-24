@@ -46,7 +46,10 @@ func lock(file string) (func(), error) {
 	}
 	f := flock.New(file)
 	ok, e := f.TryLock()
-	if e != nil || !ok {
+	if e != nil {
+		return nil, fmt.Errorf("无法打开锁文件，请检查数据卷写入权限: %w", e)
+	}
+	if !ok {
 		return nil, errors.New("任务已锁定")
 	}
 	return func() { f.Unlock() }, nil

@@ -16,6 +16,7 @@ import (
 )
 
 type RepositoryOptions struct {
+	GitHubProxy                 string
 	Repo, Node, PublicKey, Data string
 	HTTPS                       bool
 	ExtraHosts                  []string
@@ -38,9 +39,14 @@ var ownerRE = regexp.MustCompile("^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$"
 var nameRE = regexp.MustCompile("^[A-Za-z0-9._-]{1,100}$")
 var domainRE = regexp.MustCompile("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?([.][a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*[.][a-z]{2,63}$")
 
+func validRepo(repo string) bool {
+	owner, name, _ := strings.Cut(repo, "/")
+	return ownerRE.MatchString(owner) && nameRE.MatchString(name) && !strings.HasSuffix(name, ".")
+}
+
 func repoConfig(o RepositoryOptions) (Config, error) {
 	owner, name, _ := strings.Cut(o.Repo, "/")
-	if !ownerRE.MatchString(owner) || !nameRE.MatchString(name) || name == "." || name == ".." || strings.HasSuffix(name, ".") {
+	if !validRepo(o.Repo) {
 		return Config{}, errors.New("DIST_REPO 需要 GitHub 的 owner/repo")
 	}
 	if !idRE.MatchString(o.Node) || !Safe(o.Node) {
@@ -58,7 +64,7 @@ func repoConfig(o RepositoryOptions) (Config, error) {
 		}
 		hosts = append(hosts, h)
 	}
-	return Config{ID: o.Node, Roots: []string{"https://raw.githubusercontent.com/" + o.Repo + "/dist", pages}, Hosts: hosts, Data: o.Data, Listen4: "0.0.0.0:8080", Listen6: "[::]:8080", CORS: "https://" + site}, nil
+	return Config{GitHubProxy: o.GitHubProxy, BundleRepo: o.Repo, ID: o.Node, Roots: []string{"https://raw.githubusercontent.com/" + o.Repo + "/dist", pages}, Hosts: hosts, Data: o.Data, Listen4: "0.0.0.0:8080", Listen6: "[::]:8080", CORS: "https://" + site}, nil
 }
 
 // Local overrides replace the signed defaults. Local caps always win.

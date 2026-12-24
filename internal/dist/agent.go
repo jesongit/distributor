@@ -16,6 +16,8 @@ import (
 )
 
 type Config struct {
+	GitHubProxy string   `yaml:"github_proxy"`
+	BundleRepo  string   `yaml:"bundle_repo"`
 	ID          string   `yaml:"id"`
 	Roots       []string `yaml:"roots"`
 	Keys        []string `yaml:"keys"`
@@ -67,8 +69,17 @@ func ReadConfig(file string) (Config, error) {
 	}
 	return c, nil
 }
-func (a *Agent) policy() Policy { return Policy{Hosts: a.Hosts, Local: a.Local} }
+func (a *Agent) policy() Policy {
+	return Policy{Hosts: a.Hosts, Local: a.Local, GitHubProxy: a.GitHubProxy}
+}
 func New(c Config) (*Agent, error) {
+	c.GitHubProxy = strings.TrimSuffix(c.GitHubProxy, "/")
+	if !validProxy(c.GitHubProxy) {
+		return nil, errors.New("DIST_GITHUB_PROXY 必须是 HTTPS 域名根地址")
+	}
+	if c.BundleRepo != "" && !validRepo(c.BundleRepo) {
+		return nil, errors.New("整包仓库需要 owner/repo")
+	}
 	if !idRE.MatchString(c.ID) || len(c.Roots) == 0 || len(c.Keys) == 0 || c.Data == "" || c.Concurrency < 0 || c.Concurrency > 128 || c.MaxBytes < 0 || c.Total < 0 || c.PerRequest < 0 {
 		return nil, errors.New("节点配置不完整")
 	}
@@ -315,20 +326,7 @@ func (a *Agent) Sync() error {
 		if a.Status().Projects[c.ID].Ref == r {
 			continue
 		}
-		var err error = corrupt
-		for _, base := range append([]string{origin}, a.Roots...) {
-			if base != origin {
-				base = strings.TrimRight(base, "/") + "/api/v1/"
-			}
-			b, e := a.policy().Read(base + r.Path)
-			if e != nil {
-				continue
-			}
-			if err = a.install(r, b); err == nil {
-				break
-			}
-		}
-		if err != nil {
+		if err := a.syncProject(r, origin); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", c.ID, err))
 		}
 	}

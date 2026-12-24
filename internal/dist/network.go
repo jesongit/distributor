@@ -18,10 +18,11 @@ const maxFile int64 = 16 << 30
 const maxMeta = 32 << 20
 
 type Policy struct {
-	Hosts   []string
-	Local   bool
-	Timeout time.Duration
-	API     string
+	GitHubProxy string
+	Hosts       []string
+	Local       bool
+	Timeout     time.Duration
+	API         string
 }
 
 var denied = errors.New("来源未授权")
@@ -73,7 +74,30 @@ func (p Policy) client() *http.Client {
 		return p.Allow(u.String())
 	}}
 }
+func validProxy(raw string) bool {
+	if raw == "" {
+		return true
+	}
+	u, e := url.Parse(raw)
+	return e == nil && u.Scheme == "https" && raw == "https://"+u.Hostname() && net.ParseIP(u.Hostname()) == nil && domainRE.MatchString(u.Hostname()) && !strings.HasSuffix(u.Hostname(), ".local")
+}
+
+// Only public asset and Raw downloads may use a local operator's prefix.
+// Initial key discovery and authenticated API requests never use it.
+func (p Policy) routes(raw string) []string {
+	if p.GitHubProxy != "" && validProxy(p.GitHubProxy) && p.Allow(raw) == nil && (strings.HasPrefix(raw, "https://raw.githubusercontent.com/") || strings.HasPrefix(raw, "https://github.com/") && strings.Contains(raw, "/releases/download/")) {
+		return []string{p.GitHubProxy + "/" + raw, raw}
+	}
+	return []string{raw}
+}
+
 func (p Policy) get(u string, header http.Header) (*http.Response, error) {
+	if p.GitHubProxy != "" && strings.HasPrefix(u, p.GitHubProxy+"/") {
+		if len(p.routes(strings.TrimPrefix(u, p.GitHubProxy+"/"))) != 2 {
+			return nil, denied
+		}
+		p.Hosts = append(slices.Clone(p.Hosts), strings.TrimPrefix(p.GitHubProxy, "https://"))
+	}
 	if p.Allow(u) != nil {
 		return nil, denied
 	}
@@ -91,6 +115,17 @@ func (p Policy) get(u string, header http.Header) (*http.Response, error) {
 	return resp, nil
 }
 func (p Policy) Read(u string) ([]byte, error) {
+	var err error
+	for _, route := range p.routes(u) {
+		var b []byte
+		b, err = p.readRoute(route)
+		if err == nil {
+			return b, nil
+		}
+	}
+	return nil, err
+}
+func (p Policy) readRoute(u string) ([]byte, error) {
 	if p.Timeout == 0 {
 		p.Timeout = 45 * time.Second
 	}
