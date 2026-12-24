@@ -9,6 +9,8 @@ import {
   FileDiff,
 } from "lucide-vue-next"
 import {
+  allProjects,
+  projectIDs,
   serialize,
   read,
   validate,
@@ -54,8 +56,13 @@ const all = (kind: Kind) =>
 const nodes = computed(() => all("nodes")),
   projects = computed(() => all("projects"))
 bind.value = nodes.value
-  .filter((n) => n.projects.includes(model.value.id))
+  .filter((n) => allProjects(n) || n.projects.includes(model.value.id))
   .map((n) => n.id)
+function changeScope(event: Event) {
+  model.value.projects = (event.target as HTMLInputElement).checked
+    ? ["*"]
+    : projectIDs(model.value, projects.value)
+}
 watch(
   [yaml, bind],
   () => {
@@ -139,7 +146,7 @@ function imported() {
     policy.value = modeFor(x)
     raw.value = ""
     bind.value = nodes.value
-      .filter((n) => n.projects.includes(x.id))
+      .filter((n) => allProjects(n) || n.projects.includes(x.id))
       .map((n) => n.id)
   } catch (e) {
     error.value = String(e)
@@ -180,6 +187,7 @@ async function save(confirm = false) {
     const changes: Files = { [path.value]: yaml.value }
     if (project)
       for (const n of all("nodes")) {
+        if (allProjects(n)) continue
         const before = n.projects.includes(model.value.id),
           after = bind.value.includes(n.id)
         if (before === after) continue
@@ -242,7 +250,7 @@ async function save(confirm = false) {
         <p v-if="!model.enabled" class="warn">
           停用后从公开目录移除，影响
           {{
-            project ? bind.length : model.projects.length
+            project ? bind.length : projectIDs(model, projects).length
           }}
           项绑定。已有文件继续保留。
         </p>
@@ -356,8 +364,8 @@ async function save(confirm = false) {
           >
           <h3>绑定节点</h3>
           <label v-for="n in nodes"
-            ><input type="checkbox" v-model="bind" :value="n.id" />
-            {{ n.name }} · {{ n.type }}</label
+            ><input type="checkbox" v-model="bind" :value="n.id" :disabled="allProjects(n)" />
+            {{ n.name }} · {{ n.type }}<span v-if="allProjects(n)"> · 启用后自动加入</span></label
           >
           <p v-if="!nodes.length">
             请先登记节点，或在保存项目后添加绑定。
@@ -406,10 +414,15 @@ async function save(confirm = false) {
             <p>默认本机上限为总带宽 150 Mbps、单请求 50 Mbps、存储 100 GiB、并发 8，同步间隔至少 30 秒。提高上限需在服务器上调整。</p>
           </template>
           <h3>同步项目</h3>
-          <label v-for="p in projects"
-            ><input type="checkbox" v-model="model.projects" :value="p.id" />
-            {{ p.name }}</label
-          ></template
+          <label><input type="checkbox" :checked="allProjects(model)" @change="changeScope" />
+            全部启用项目（含后续新增）</label>
+          <p v-if="allProjects(model)">当前覆盖 {{ projectIDs(model, projects).length }} 个项目。项目启用后自动加入，停用或归档后停止更新。</p>
+          <template v-else>
+            <label v-for="p in projects" :key="p.id"
+              ><input type="checkbox" v-model="model.projects" :value="p.id" />
+              {{ p.name }}</label
+            >
+          </template></template
         >
       </section>
       <aside>

@@ -65,12 +65,13 @@
     },
     "projects": {
       "type": "array",
-      "items": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 256,
-        "pattern": "^[a-z][a-z0-9-]{0,47}$"
-      },
+      "anyOf": [
+        { "const": ["*"] },
+        { "type": "array", "items": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,47}$"
+        } }
+      ],
       "minItems": 0,
       "uniqueItems": true,
       "maxItems": 50000

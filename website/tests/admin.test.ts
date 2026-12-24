@@ -4,12 +4,28 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { api } from "../server/api"
 import { Local, actor, environment, tokens, build } from "./local"
-import { canonical, serialize } from "../src/config"
+import { allProjects, canonical, projectIDs, read, serialize } from "../src/config"
 import * as schemas from "../src/validators.js"
 test("Go 与 TS 共享注册表样例", () => {
   const cases = JSON.parse(readFileSync("../schemas/cases.json", "utf8"))
   for (const row of cases)
     assert.equal((schemas as any)[row.kind](row.value), row.ok)
+})
+test("全项目节点保留自动绑定，按当前启用状态计算范围", () => {
+  const path = "registry/nodes/mirror.yaml"
+  const node = {
+    id: "mirror", name: "Mirror", enabled: true, type: "s3", priority: 1,
+    endpoints: { dual: "https://example.com" }, target: "store", projects: ["*"],
+  }
+  const changes = canonical({}, { [path]: serialize(node) }, ["example.com"])
+  const saved = read(changes[path])
+  assert.ok(allProjects(saved))
+  const projects = [{ id: "first", enabled: true }, { id: "off", enabled: false }]
+  assert.deepEqual(projectIDs(saved, projects), ["first"])
+  projects.push({ id: "added", enabled: true })
+  assert.deepEqual(projectIDs(saved, projects), ["first", "added"])
+  assert.deepEqual(projectIDs({projects: ["first"]}, projects), ["first"])
+  assert.deepEqual(saved.projects, ["*"])
 })
 test("拒绝路径、配置注入、未授权地址与悬空引用", () => {
   const x = {

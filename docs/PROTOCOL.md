@@ -4,6 +4,8 @@
 
 Publisher 读取 main 上的严格 YAML（schemas/*.v1.json），只信任运维在环境设置的主机和桶。文件按相对路径排序，NFC，大小写折叠后不能重复。原始版本另存，安全短标签直接作目录，其余使用 ~ 加 SHA-256。公开目录为 /api/v1，下文省略前缀。projects.json、nodes.json 和 nodes/{ipv4,ipv6}.json 按登记内容与目标变化递增 revision。projects/{id}/latest.json 和 versions.json 引用 {version}/r{revision}.json，不可变清单另有 manifest.json 新修订别名。只改变源地址也需更新修订。业务版本不能退回已被替代的旧版本。
 
+节点注册表可设置 `projects: ["*"]`，自动选择所有已启用且未归档的项目。不能将 `*` 与项目 ID 混用。空数组表示不绑定项目。中心在签名前展开为具体 ID 列表，`nodes.json` 对外格式不变，已部署的节点无需升级。停用或归档项目后，下一次发布会将其从同步范围中移除，既有对象不会因此自动删除。
+
 签名信封为 key_id、payload、signature，后两项用标准带填充 Base64，签名输入为解码后原始字节。key_id 为原始公钥 SHA-256 的前 16 位十六进制。先验证 Ed25519 再解码业务 JSON，入口的 sha256 指向清单 payload。轮换先向节点加入新公钥，再更换发布密钥，历史验证所需公钥长期保留。上游使用独立公钥，原信封按原字节下载。浏览器只展示 HTTPS 来源，节点负责验签。静态节点本地 latest 是就绪指针，status 汇总本机记录，不是心跳。
 
 | 主体 | 权限 |

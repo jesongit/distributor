@@ -3,6 +3,12 @@ import { parse, stringify } from "yaml"
 export type Kind = "projects" | "nodes"
 export type Config = Record<string, any>
 export type Files = Record<string, string>
+export const allProjects = (node: Config) =>
+  node.projects.length === 1 && node.projects[0] === "*"
+export const projectIDs = (node: Config, projects: Config[]): string[] =>
+  allProjects(node)
+    ? projects.filter(p => p.enabled && !p.archived).map(p => p.id)
+    : node.projects
 export const validID = (id: string) =>
   typeof id === "string" &&
   /^[a-z][a-z0-9-]{0,47}$/.test(id) &&
@@ -138,7 +144,7 @@ export function canonical(
     if (name !== "registry/" + kind + "/" + x.id + ".yaml")
       throw Error("文件名与 ID 不一致")
     validate(kind, x, hosts, local)
-    if (kind === "nodes")
+    if (kind === "nodes" && !allProjects(x))
       for (const id of x.projects)
         if (
           !Object.hasOwn(changes, "registry/projects/" + id + ".yaml") &&

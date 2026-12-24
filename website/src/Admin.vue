@@ -32,7 +32,7 @@ import { api, ApiError } from "./client"
 import TokenLogin from "./TokenLogin.vue"
 import {pages,actor,authorize,lock,forget,remembered,startSession} from "./pages-session"
 import { base, catalog, date, short, endpoint, labels } from "./catalog"
-import { read, serialize, type Config, type Kind, type Files } from "./config"
+import { allProjects, projectIDs, read, serialize, type Config, type Kind, type Files } from "./config"
 const tabs = [
   ["overview", "概览", LayoutDashboard],
   ["projects", "项目管理", Package],
@@ -88,7 +88,7 @@ const latest = (id: string) =>
 const matrix = computed(() =>
   nodes.value.flatMap((n) =>
     endpoint(n).flatMap(([k, u]) =>
-      n.projects.map((id: string) => {
+      projectIDs(n, projects.value).map((id: string) => {
         const v = states.value[u]?.projects?.[id],
           target = latest(id)
         return {
@@ -505,9 +505,9 @@ onUnmounted(() => {
                       <td>
                         {{
                           isProject
-                            ? nodes.filter((n) => n.projects.includes(x.id))
+                            ? nodes.filter((n) => allProjects(n) ? x.enabled && !x.archived : n.projects.includes(x.id))
                                 .length
-                            : x.projects.join(", ") || "无"
+                            : allProjects(x) ? "全部启用项目（含后续新增）" : x.projects.join(", ") || "无"
                         }}
                       </td>
                       <td>
@@ -732,7 +732,8 @@ onUnmounted(() => {
             <p v-else class="warn">等待签名目录发布此节点或刷新后再试。</p>
           </template>
           <template v-else-if="delegatedR2(drawer)">
-            <p>在这里编辑 R2 分发的项目。配置跨仓库授权后，发布成功会通知 r2.pid.im 同步。每小时也会自动检查。</p>
+            <p v-if="allProjects(drawer)">R2 自动分发所有启用的项目，后续新增的项目也会加入。</p>
+            <p>上传任务在 planet-data 仓库使用已有的存储授权，同步范围由本节点设置决定。配置跨仓库授权后，发布成功会通知 r2.pid.im 同步。每小时也会自动检查。</p>
             <a :href="r2Workflow" target="_blank" rel="noopener noreferrer">查看或运行 R2 任务 <ArrowUpRight /></a>
           </template>
           <pre>{{ serialize(drawer) }}</pre>

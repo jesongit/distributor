@@ -71,14 +71,14 @@ class PollTests(unittest.TestCase):
 
     @patch('notify_r2.subprocess.run')
     def test_r2_dispatch(self, run):
-        nodes = [{'id': 'xdata', 'type': 's3', 'enabled': True, 'projects': ['data']}]
+        nodes = [{'id': 'xdata', 'type': 's3', 'enabled': True, 'projects': ['data', 'toolbox', 'new-app']}]
         env = {'DIST_DELEGATED_NODES': 'xdata', 'GH_TOKEN': 'test-only'}
         notify_r2.notify(nodes, 'data', {})
         notify_r2.notify(nodes, 'data', dict(env, GH_TOKEN=''))
         notify_r2.notify(nodes, 'other', env)
         notify_r2.notify([dict(nodes[0], enabled=False)], '', env)
         run.assert_not_called()
-        notify_r2.notify(nodes, 'data', env)
+        notify_r2.notify(nodes, 'new-app', env)
         run.assert_called_once_with(['gh', 'workflow', 'run', 'distributor-r2.yml',
                                      '--repo', 'jesongit/planet-data', '--ref', 'main'],
                                     env=env, timeout=30, check=True)

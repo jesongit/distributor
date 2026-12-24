@@ -6,4 +6,4 @@ enabled: true
 priority: 2
 endpoints:
   dual: https://r2.pid.im
-projects: [data, toolbox]
+projects: ["*"]

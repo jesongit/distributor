@@ -30,9 +30,10 @@ assert.equal(node.endpoints.dual, 'https://r2.pid.im')
 const base = node.endpoints.dual + '/'
 const status = JSON.parse(get(base + 'status.json'))
 assert.equal(status.id, node.id)
-for (const [id, file] of [['data', 'data.zip'], ['toolbox', 'toolbox.exe']]) {
-  assert(node.projects.includes(id))
-  const ref = index.projects.find(p => p.id === id).latest
+const enabled = index.projects.filter(p => p.enabled)
+assert.deepEqual([...node.projects].sort(), enabled.map(p => p.id).sort(), 'R2 必须覆盖所有启用项目')
+for (const {id, latest: ref} of enabled) {
+  assert(ref, id + ' 尚未发布可用版本')
   const ready = JSON.parse(get(base + 'projects/' + id + '/latest.json'))
   assert.deepEqual(status.projects[id], ready)
   const {synced_at, ...actual} = ready
@@ -45,23 +46,34 @@ for (const [id, file] of [['data', 'data.zip'], ['toolbox', 'toolbox.exe']]) {
   assert.equal(manifest.project, id)
   assert.equal(manifest.version, ref.version)
   assert.equal(manifest.revision, ref.revision)
-  const samples = [manifest.files.find(f => f.path === file)]
+  const primary = manifest.files.find(f => f.path === 'data.zip' || f.path === 'toolbox.exe')
+    ?? manifest.files.find(f => f.size > 0 && f.size < 32 * 1024 * 1024)
+    ?? manifest.files[0]
+  assert(primary, id + ' 缺少可验证的文件')
+  const samples = [primary]
   if (id === 'data') {
     for (const tier of ['thumb', 'standard', 'hd']) samples.push(manifest.files.find(f => f.archive && f.path.startsWith('images-' + tier + '/') && f.path.endsWith('.webp')))
     for (const path of ['json/manifest.json', 'json/assets/images.json', 'json/items/furniture.json']) samples.push(manifest.files.find(f => f.path === path))
   }
   for (const f of samples) {
     const url = dir + f.path.split('/').map(encodeURIComponent).join('/')
-    const bytes = get(url)
-    assert.equal(bytes.length, f.size)
-    assert.equal(hash(bytes), f.sha256)
+    const bytes = f.size <= 32 * 1024 * 1024 ? get(url) : null
+    if (bytes) {
+      assert.equal(bytes.length, f.size)
+      assert.equal(hash(bytes), f.sha256)
+    }
     const headers = get(url, '-I').toString()
     assert.match(headers, /^access-control-allow-origin:\s*(\*|https:\/\/cdn\.pid\.im)\s*$/im)
     assert.equal(Number(headers.match(/^content-length:\s*(\d+)/im)?.[1]), f.size)
+    if (!f.size) {
+      console.log(id, ref.version, f.path, 'empty, SHA-256, HEAD, CORS OK')
+      continue
+    }
     const ranged = get(url, '-r', '0-63', '-w', '%{http_code}')
     assert.equal(ranged.subarray(-3).toString(), '206')
-    assert(ranged.subarray(0, -3).equals(bytes.subarray(0, 64)))
-    console.log(id, ref.version, f.path, f.size, 'SHA-256, HEAD, CORS, Range OK')
+    assert.equal(ranged.length - 3, Math.min(64, f.size))
+    if (bytes) assert(ranged.subarray(0, -3).equals(bytes.subarray(0, 64)))
+    console.log(id, ref.version, f.path, f.size, bytes ? 'SHA-256, HEAD, CORS, Range OK' : 'HEAD, CORS, Range OK')
   }
   console.log(id, manifest.files.length, 'files, status/latest/signed manifest OK')
 }

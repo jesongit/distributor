@@ -2,12 +2,18 @@
 
 [节点状态](https://r2.pid.im/status.json) · [同步任务](https://github.com/jesongit/planet-data/actions/workflows/distributor-r2.yml) · [管理后台](https://cdn.pid.im/admin/#nodes) · [接入指南](https://cdn.pid.im/docs/integration/)
 
+## 自动覆盖全部项目
+
+[R2 节点配置](../../registry/nodes/xdata.yaml) 使用 `projects: ["*"]`。所有启用且未归档的项目都参与同步，包括今后新增的项目。每个项目按自己的版本保留策略分发签名清单中的全部文件。自建节点的同步范围独立配置。
+
+`planet-data` 提供任务运行环境和已有的 R2 存储凭据。跨仓库令牌只负责启动这个任务，项目列表来自 Distributor 的签名节点目录。新增普通 GitHub Release 项目无需在上游额外配置令牌。对于其他来源，须先确认上传环境的下载主机允许列表包含对应域名，当前固定版本只允许 GitHub 相关下载域名。
+
 ## 下载入口
 
 - 官网、后台和[签名目录](https://cdn.pid.im/api/v1/projects.json)由 GitHub Pages 提供。客户端按中心签名目录选择项目、版本和节点。
 - R2 节点沿用标识 `xdata`，下载根地址为 `https://r2.pid.im`。自建节点优先，R2 其次，原始附件还可回退到 GitHub Releases。解包文件只在下载节点提供。
 - 读取 [资料就绪版本](https://r2.pid.im/projects/data/latest.json) 或 [工具箱就绪版本](https://r2.pid.im/projects/toolbox/latest.json)，核对中心目标，再按版本清单中的路径下载。资料含 `images-thumb/`、`images-standard/`、`images-hd/` 和 `json/`。
-- 在 Distributor 仓库根目录运行 `node deploy/xdata/verify.mjs`，需要 Node.js 和 curl。脚本只读，检查签名、版本、抽样文件摘要、跨域、长度和范围请求。
+- 在 Distributor 仓库根目录运行 `node deploy/xdata/verify.mjs`，需要 Node.js 和 curl。脚本只读，核对启用项目与绑定列表、签名、版本、抽样文件摘要、跨域、长度和范围请求。超过 32 MiB 的抽样文件只检查响应头和范围请求。
 
 ## 两个独立任务
 

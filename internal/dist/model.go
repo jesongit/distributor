@@ -276,6 +276,16 @@ func Load(root string, p Policy) (Registry, error) {
 				if json.Unmarshal(b, &n) != nil {
 					return r, errors.New("节点无效")
 				}
+				// Expand only in the registry. Signed v1 snapshots and upload
+				// workers continue to receive a deterministic list of real IDs.
+				if len(n.Projects) == 1 && n.Projects[0] == "*" {
+					n.Projects = make([]string, 0, len(r.Projects))
+					for _, project := range r.Projects {
+						if project.Enabled && !project.Archived {
+							n.Projects = append(n.Projects, project.ID)
+						}
+					}
+				}
 				for _, id := range n.Projects {
 					if !ids[id] {
 						return r, errors.New("项目未登记 " + id)

@@ -30,6 +30,26 @@
     }
   },
   {
+    "kind": "node",
+    "ok": true,
+    "value": {
+      "id": "store", "name": "全部项目", "enabled": true,
+      "type": "s3", "target": "store", "priority": 2,
+      "endpoints": { "dual": "https://example.com" },
+      "projects": ["*"]
+    }
+  },
+  {
+    "kind": "node",
+    "ok": false,
+    "value": {
+      "id": "store", "name": "混合选择", "enabled": true,
+      "type": "s3", "target": "store", "priority": 2,
+      "endpoints": { "dual": "https://example.com" },
+      "projects": ["*", "demo"]
+    }
+  },
+  {
     "kind": "project",
     "ok": false,
     "value": {
