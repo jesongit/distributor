@@ -34,4 +34,4 @@ v0.3.1 新增 Actions 整包发布、仓库首次整包安装、增量回退、�
 
 v0.3.1 已发布到 Docker Hub 和 GHCR，生产节点升级后通过容器内全量校验和公网 IPv4 下载测试。IPv6 已完成服务器本机验证，公网入站测试尚未通过。详见[现场验收记录](ACCEPTANCE.md)。
 
-2026-12-24 已将 xdata 分发程序从 planet-data 的公开分支迁入 [deploy/xdata](../deploy/xdata/)。原仓库保留触发和授权。中心以签名目录分配两个项目，R2 独立推送并复用现有桶和域名。Go 并发上传、拒绝错误签名和重复推送跳过测试、Python 兼容测试、网站测试与 Actions 检查通过。
+2026-12-24 v0.3.2 已上线。资料新增三档图片、解包 JSON 和同版本增补修订。GitHub Pages 使用 `cdn.pid.im`，自建和 R2 节点遵循相同路径。旧版 `xdata.pid.im` 的脚本和工作流已恢复到 planet-data，新版 `r2.pid.im` 由 [deploy/xdata](../deploy/xdata/) 发布，复用原仓库的环境授权。Docker Hub、GHCR、生产全量校验、自建节点的公网 IPv4 和 IPv6 下载、R2 抽检及官网联调均已通过。详见[现场验收记录](ACCEPTANCE.md)。

@@ -26,10 +26,10 @@ docker run -d --name distributor --restart unless-stopped -v distributor-posase_
 
 ## 可选的 Compose 部署
 
-只有选择外置配置时才需要 Compose v2 和以下文件。如需直接在服务器获取[配置包](https://jesongit.github.io/distributor/posase.zip)，请在空目录执行以下命令。先核对公钥及镜像摘要。
+只有选择外置配置时才需要 Compose v2 和以下文件。如需直接在服务器获取[配置包](https://cdn.pid.im/posase.zip)，请在空目录执行以下命令。先核对公钥及镜像摘要。
 
 ```sh
-curl -fSLO https://jesongit.github.io/distributor/posase.zip
+curl -fSLO https://cdn.pid.im/posase.zip
 unzip -n posase.zip
 cat publisher.pub
 ```
@@ -69,7 +69,7 @@ curl -fsS http://127.0.0.1:8080/status.json
 docker compose exec agent /distributor verify --config /config/agent.yaml
 ```
 
-当 projects 中同时出现 toolbox 和 data，且版本、sha256 与[公开目录](https://jesongit.github.io/distributor/)一致时，再从外网分别检查三个地址。后两条需要对应线路，三个响应都应包含相同的项目和摘要。
+当 projects 中同时出现 toolbox 和 data，且版本、sha256 与[公开目录](https://cdn.pid.im/)一致时，再从外网分别检查三个地址。后两条需要对应线路，三个响应都应包含相同的项目和摘要。
 
 ```sh
 curl -fsS https://cdn.posase.net/status.json

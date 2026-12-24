@@ -20,18 +20,18 @@ projects.json 中的项目可含 keep。缺省值为 1，0 表示保留全部已
 
 ## 静态读接口
 
-节点表中的路径相对于 `nodes.json` 对应的 `endpoints` 地址。拼接时保留地址中的目录前缀，去掉末尾斜杠后再追加路径。例如 Agent 的入口是 `https://cdn.posase.net`，R2 的入口是 `https://xdata.pid.im/distributor`。两者使用同一套相对路径。
+节点表中的路径相对于 `nodes.json` 对应的 `endpoints` 地址。拼接时保留地址中的目录前缀，去掉末尾斜杠后再追加路径。例如 Agent 的入口是 `https://cdn.posase.net`，R2 的入口是 `https://r2.pid.im`。两者使用同一套相对路径。
 
 | v1 节点接口 | R2 示例 |
 | --- | --- |
-| 节点状态 | [status.json](https://xdata.pid.im/distributor/status.json) |
-| 本节点已就绪版本 | [projects/data/latest.json](https://xdata.pid.im/distributor/projects/data/latest.json) |
-| 已签名的版本清单 | [projects/data/data-8/manifest.json](https://xdata.pid.im/distributor/projects/data/data-8/manifest.json) |
-| 版本文件 | [projects/data/data-8/data.zip](https://xdata.pid.im/distributor/projects/data/data-8/data.zip) |
+| 节点状态 | [status.json](https://r2.pid.im/status.json) |
+| 本节点已就绪版本 | [projects/data/latest.json](https://r2.pid.im/projects/data/latest.json) |
+| 已签名的版本清单 | [projects/data/data-8/manifest.json](https://r2.pid.im/projects/data/data-8/manifest.json) |
+| 版本文件 | [projects/data/data-8/data.zip](https://r2.pid.im/projects/data/data-8/data.zip) |
 
 示例中的版本会随保留策略过期，客户端应根据中心目标及节点就绪版本生成文件地址。使用 URL 构造器时可写成 `new URL("status.json", endpoint.replace(/\/+$/, "") + "/")`。第二个参数必须以斜杠结尾，第一个参数不要以斜杠开头，否则会丢失目录前缀。
 
-R2 根目录下原有的 `/planet-data.json`、`/releases/`、`/images/` 是旧客户端接口，仍遵循资料上游协议。`/api/v1/` 由中心提供。`/healthz` 和 `/probe.bin` 由 Agent 提供，R2 静态节点使用就绪状态和实际文件检查。可用 `node deploy/xdata/verify.mjs` 复核线上 R2 节点，需要 Node.js 和 curl。
+旧域名 `xdata.pid.im` 下的 `/planet-data.json`、`/releases/`、`/images/` 是旧客户端接口，由 `planet-data` 维护。新客户端从 [中心签名目录](https://cdn.pid.im/api/v1/projects.json) 获取版本，从同一目录的 `nodes.json` 读取节点。三档图片与逐项 JSON 见[接入指南](https://cdn.pid.im/docs/integration/)。`/healthz` 和 `/probe.bin` 由 Agent 提供，R2 静态节点使用就绪状态和实际文件检查。可用 `node deploy/xdata/verify.mjs` 复核线上 R2 节点，需要 Node.js 和 curl。
 
 完整的本机样例见 [responses.json](evidence/responses.json)，每项含请求地址、状态、原始 JSON 及可读的已解码载荷。采样使用临时身份，重启后签名和时间会改变。公开元数据按 HTTPS 信任站点展示，Agent 独立验签。示例中的业务版本 r2 首次登记，平台 revision 因而是 1。
 

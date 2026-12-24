@@ -2,7 +2,7 @@
 
 ## 仓库模式
 
-只需 Docker。管理员在「节点管理」添加 Agent 和项目绑定，合并并等待签名发布。在节点列表点击「部署命令」，或打开[只读生成器](https://jesongit.github.io/distributor/#deploy)。选择节点和访问方式，复制 docker run 到服务器。部署命令不会创建节点。注册控制的是同步配置，节点 ID 是公开标识，不能用作身份凭据。
+只需 Docker。管理员在「节点管理」添加 Agent 和项目绑定，合并并等待签名发布。在节点列表点击「部署命令」，或打开[只读生成器](https://cdn.pid.im/#deploy)。选择节点和访问方式，复制 docker run 到服务器。部署命令不会创建节点。注册控制的是同步配置，节点 ID 是公开标识，不能用作身份凭据。
 
 ```sh
 docker run -d --name distributor-main-server --restart unless-stopped -v distributor-main-server-data:/data -p 8080:8080 -e DIST_REPO=jesongit/distributor -e DIST_NODE=main-server posase/distributor:repo

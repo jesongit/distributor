@@ -13,7 +13,7 @@
 ## 节点部署人
 
 - [x] 按说明从空卷启动 Compose，持久化目录可由非特权用户写入。重建容器后旧版仍能访问。分别记录 amd64、arm64 构建和运行结果。
-- [ ] 同一节点经独立 IPv4 和 IPv6 域名访问相同文件。DNS、主机端口、容器内监听、真实公网访问分别记录，缺失的网络条件不算通过。
+- [x] 同一节点经独立 IPv4 和 IPv6 域名访问相同文件。DNS、主机端口、容器内监听、真实公网访问分别记录，缺失的网络条件不算通过。
 - [x] 单次同步和常驻模式均可用。测试恢复、断点续传、多个并发下载的总限速。断网上游和禁用后台均不影响已发布资源。
 - [x] 清理预演不删除仍被最新快照复用的旧标签文件。签名错误、上游缺件和磁盘预算不足时旧版本照常服务。
 
@@ -72,12 +72,19 @@ Docker Hub 和 GHCR 的 repo 镜像索引为 `sha256:0c19e81930f875136447af20baa
 - 外网分别经 `cdn.posase.net` 和 `cdn4.posase.net` 的 IPv4 地址完整下载 data.zip、toolbox.exe 和抽样 WebP，SHA-256 与签名清单一致。data.zip 的字节范围请求返回 206，官网跨域检查和 HEAD 检测通过。浏览器显示可用节点优先、GitHub 原始附件备用。
 - 服务器本机经 `cdn6.posase.net` 和双栈域名的 IPv6 地址下载两个附件，TLS 和摘要检查通过。外部 IPv6 连接超时，测试期间服务器网卡上的 IPv6 接收计数没有增加。公网 IPv6 入站仍需复测。
 
-## R2 迁移（2026-12-24）
+## R2 迁移初测（2026-12-24，旧方案已停更）
 
 - [xdata 发布任务](https://github.com/jesongit/planet-data/actions/runs/51605918794) 固定执行 Distributor 公开提交，原仓库的环境授权保持不变。根路径资料签名、数据清单、图片索引和三档 WebP 抽样校验通过。
-- [R2 节点](https://xdata.pid.im/distributor/status.json) 使用独立前缀。公网强制 IPv4、IPv6 下载 data.zip，均与资料清单的 SHA-256 一致。后台节点列表和详情可进入对应的 R2 任务。
+- 早期 R2 节点使用独立前缀。公网强制 IPv4、IPv6 下载 data.zip，均与资料清单的 SHA-256 一致。后台节点列表和详情可进入对应的 R2 任务。
 - 旧路径校验 18,132 个对象，未改写入口。新增路径上传 6,043 个资料文件和 2 个工具箱文件。运行 `node deploy/xdata/verify.mjs` 校验中心签名目录、节点状态、两个项目的 latest 及签名清单，data.zip、toolbox.exe 和抽样 WebP 的 SHA-256、HEAD、CORS、Range 均通过。官网实际顺序为自建节点、R2、GitHub 原始附件。
+
+## 独立域名和统一下载（2026-12-24，v0.3.2）
+
+- [GitHub Pages](https://github.com/jesongit/distributor/actions/runs/51620902230) 绑定 [cdn.pid.im](https://cdn.pid.im/)，启用强制 HTTPS。原站首页返回 301。服务器通过 DNS 直接访问首页、后台、中心目录和 R2 状态，均为 200。部分解析器尚未刷新，桌面浏览器测试使用公共 DNS 返回的 IP，保留主机名和证书验证。接入指南在 1280、390、360 像素宽度下无横向溢出，后台的 R2 任务链接正确。
+- [R2 正式任务](https://github.com/jesongit/planet-data/actions/runs/51619782410) 已同步到 [r2.pid.im](https://r2.pid.im/status.json)。资料 data-8 第 2 次修订共 18,181 个文件，含 18,069 张 WebP 和 60 个解包 JSON。工具箱 v1.1.8 共 2 个文件。原仓库旧版任务和脚本已恢复，旧资料签名、清单、图片索引和三档图片摘要抽验通过。
+- 对 R2 和自建节点双栈、IPv4、IPv6 三个地址分别核对中心签名、节点就绪版本和清单。完整下载 data.zip、toolbox.exe 以及抽样的三档图片和三类 JSON，SHA-256、HEAD、CORS、Range 检查均通过。一次慢速线路读取大清单超时，换用公共 DNS 返回的地址后通过。两个节点的两个项目均通过 examples/check-download.mjs 的业务签名和文件校验。
+- Docker Hub 和 GHCR 的 latest、repo、v0.3.2 双架构索引均为 `sha256:077d1435be242055f7992d946414c5836ae1be87f5d7d83b917477af9662c335`，posase 为 `sha256:3a1f21fc2a2d2f90e6731ce2195f2704560cd03f13811a8dbad456e6308b31f8`。生产节点运行 v0.3.2，容器内全量校验通过。
 
 ## 仍需现场验证
 
-待验证自建服务器公网 IPv6 入站、生产带宽上限与实际断网重启。GitHub Pages 提供公开目录，未启用 Cloudflare 管理后台、生产 Access 或 PAT。未在原生 ARM 主机、物理断电或写满场景下验证，wiki 仍待提供转换包。
+待验证生产带宽上限与实际断网重启。GitHub Pages 提供公开目录，未启用 Cloudflare 管理后台、生产 Access 或 PAT。未在原生 ARM 主机、物理断电或写满场景下验证，wiki 仍待提供转换包。

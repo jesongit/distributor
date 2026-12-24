@@ -2,27 +2,27 @@
 
 用于公开文件的版本发布和镜像。Go 程序负责生成签名清单、拉取快照、静态下载和 S3 推送。Astro、Starlight、Vue 3 共用一个 Pages 站点。GitHub Pages 工作台可直接管理公开仓库。
 
-[公开目录](https://jesongit.github.io/distributor/) · [管理后台](https://jesongit.github.io/distributor/admin/) · [签名元数据](https://jesongit.github.io/distributor/api/v1/projects.json) · [发布记录](https://github.com/jesongit/distributor/actions/workflows/publish.yml)
+[公开目录](https://cdn.pid.im/) · [管理后台](https://cdn.pid.im/admin/) · [签名元数据](https://cdn.pid.im/api/v1/projects.json) · [发布记录](https://github.com/jesongit/distributor/actions/workflows/publish.yml)
 
 ## 管理节点和项目
 
-在[管理后台](https://jesongit.github.io/distributor/admin/#nodes)选择「新增节点」或「编辑」，完成配置后点「保存并发布」。浏览、预览和复制部署命令无需登录。首次写入时按弹窗指引创建仅限本仓库的细粒度令牌，授予 Contents 读写权限。可用独立的本地密码加密保存。以后解锁即可使用。
+在[管理后台](https://cdn.pid.im/admin/#nodes)选择「新增节点」或「编辑」，完成配置后点「保存并发布」。浏览、预览和复制部署命令无需登录。首次写入时按弹窗指引创建仅限本仓库的细粒度令牌，授予 Contents 读写权限。可用独立的本地密码加密保存。以后解锁即可使用。
 
 保存会直接提交到 main，自动触发发布。在「发布任务」查看结果，在「变更记录」预览恢复。已发布的节点可以直接复制部署命令。详细权限和注意事项见[发布环境](docs/DEPLOY.md#发布环境)。
 
 ## 下载和保留版本
 
-接入自己的项目时，请看[项目下载接入指南](https://jesongit.github.io/distributor/docs/integration/)和[独立联调示例](examples/check-download.mjs)。指南包含当前项目的路径映射、分发与业务签名、节点回退和旧客户端兼容范围。
+接入自己的项目时，请看[项目下载接入指南](https://cdn.pid.im/docs/integration/)和[独立联调示例](examples/check-download.mjs)。指南包含当前项目的路径映射、分发与业务签名、节点回退和旧客户端兼容范围。
 
-已接入 [Cloudflare R2](deploy/xdata/)。资料和工具箱的入口顺序为 Posase 自建节点、R2、GitHub 原始附件。原客户端资料和图片地址保持不变。新节点以 `https://xdata.pid.im/distributor` 为根，见[节点状态](https://xdata.pid.im/distributor/status.json)和[接口约定](docs/PROTOCOL.md#静态读接口)。
+已接入 [Cloudflare R2](deploy/xdata/)。资料和工具箱的入口顺序为 Posase 自建节点、R2、GitHub 原始附件。资料包括三档图片、解包后的逐项 JSON 和原始附件。旧版 `xdata.pid.im` 由 `planet-data` 单独维护。新节点以 `https://r2.pid.im` 为根，见[节点状态](https://r2.pid.im/status.json)和[接口约定](docs/PROTOCOL.md#静态读接口)。
 
-[公开目录](https://jesongit.github.io/distributor/)只展示最新版。打开「版本与文件」后，点击「检查绑定节点」。页面优先列出已就绪的节点，GitHub Releases 原始附件提供备用直链。解压生成的单个文件只能通过节点获取。
+[公开目录](https://cdn.pid.im/)只展示最新版。打开「版本与文件」后，点击「检查绑定节点」。页面优先列出已就绪的节点，GitHub Releases 原始附件提供备用直链。解压生成的单个文件只能通过节点获取。
 
-[项目管理](https://jesongit.github.io/distributor/admin/#projects)可设置「仅保留最新版」「保留最近 N 个版本」或「永久保留」。默认只保留最新版。Agent v0.2.0 起，成功切换后自动清理过期版本，保留仍被引用的压缩包和文件。失败时继续服务上一份可用快照。已停用的项目不主动清理。详情见[升级与保留策略](docs/QUICKSTART.md#升级与保留策略)。
+[项目管理](https://cdn.pid.im/admin/#projects)可设置「仅保留最新版」「保留最近 N 个版本」或「永久保留」。默认只保留最新版。Agent v0.2.0 起，成功切换后自动清理过期版本，保留仍被引用的压缩包和文件。失败时继续服务上一份可用快照。已停用的项目不主动清理。详情见[升级与保留策略](docs/QUICKSTART.md#升级与保留策略)。
 
 ## 部署 Agent
 
-推荐使用[部署命令生成器](https://jesongit.github.io/distributor/#deploy)。选择已发布的 Agent 和访问方式，一键复制命令到服务器。只需 Docker，不用下载 YAML。其他仓库的接入方式和本机限制见[仓库模式](docs/QUICKSTART.md#仓库模式)。
+推荐使用[部署命令生成器](https://cdn.pid.im/#deploy)。选择已发布的 Agent 和访问方式，一键复制命令到服务器。只需 Docker，不用下载 YAML。其他仓库的接入方式和本机限制见[仓库模式](docs/QUICKSTART.md#仓库模式)。
 
 公网 IP 直连示例会对外开放 TCP 8080，适合公开文件。HTTP 无传输加密。服务器上已有同一节点时请先阅读迁移说明。
 

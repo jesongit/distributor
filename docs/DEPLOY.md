@@ -32,7 +32,7 @@ health 访问 /healthz，仅表示进程能应答。IPv6-only 改用 `health --h
 
 ## 发布环境
 
-本仓库的公开目录由 GitHub Pages 托管。仓库设置 Pages 选择 GitHub Actions，变量 PUBLIC_PAGES_ENABLED 设为 true。签名元数据来自 dist 分支的 api/v1，GitHub Raw 作为第二入口。[管理后台](https://jesongit.github.io/distributor/admin/)由浏览器直接调用 GitHub API。只使用 GitHub Pages 时可跳过 Cloudflare 相关配置。
+本仓库的公开目录由 GitHub Pages 托管。仓库设置 Pages 选择 GitHub Actions，变量 `PUBLIC_PAGES_ENABLED` 设为 `true`。本站绑定 `cdn.pid.im` 并开启强制 HTTPS，变量 `PUBLIC_BASE` 设为 `/`。使用 GitHub 默认项目地址时留空，构建会自动使用仓库名作为路径。签名元数据来自 dist 分支的 api/v1，GitHub Raw 作为第二入口。[管理后台](https://cdn.pid.im/admin/)由浏览器直接调用 GitHub API。只使用 GitHub Pages 时可跳过 Cloudflare 相关配置。
 
 - 查看公开配置、预览、生成部署命令均无需令牌。第一次写入时使用弹窗中的[细粒度令牌](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)入口，选择 Only select repositories，仅勾选目标仓库。核对 Contents 为 Read and write。保存后自动启动发布。只有手动触发任务需要额外的 Actions 读写权限。
 - 仅在可信设备、可信站点输入令牌。Contents 可写仓库内其他文件，前端的路径限制只约束本应用。同一 GitHub Pages 域名下的其他站点共享浏览器存储。请使用短期令牌并审核同源站点和代码变更。不要向他人提供令牌，也不要把它写入 YAML、命令、仓库变量或 URL。
