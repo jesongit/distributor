@@ -147,6 +147,7 @@ a {
   font-weight: 600;
 }
 label {
+  margin: 0;
   display: grid;
   gap: 5px;
   font-size: 14px;

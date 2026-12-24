@@ -344,7 +344,7 @@ async function save(confirm = false) {
             {{ n.name }} · {{ n.type }}</label
           >
           <p v-if="!nodes.length">
-            请先登记节点，或在合并后添加绑定。
+            请先登记节点，或在保存项目后添加绑定。
           </p></template
         >
         <template v-else

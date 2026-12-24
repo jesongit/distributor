@@ -186,7 +186,11 @@ async function request(
         : r.status === 409 || r.status === 422
           ? "提交冲突或分支规则拒绝了写入，请核对 main 最新版本"
           : r.status === 403 || r.status === 404
-            ? "请检查 GitHub 限额、分支规则和令牌的仓库权限"
+            ? path.endsWith("/dispatches")
+              ? "提交任务需要此仓库的 Actions 读写权限，请检查令牌设置"
+              : method !== "GET"
+                ? "请确认令牌已选中此仓库、Contents 可读写，且允许直接提交 main"
+                : "请检查 GitHub 限额、分支规则和令牌的仓库权限"
             : "GitHub 请求失败（" + r.status + "）",
       r.status === 422 ? 409 : r.status,
     )
