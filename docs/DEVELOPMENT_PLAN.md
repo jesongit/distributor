@@ -1,0 +1,27 @@
+# 开发与恢复进度
+
+勾选表示本地实现和本地验证已完成。尚未执行的云端及真实业务验收单列于末栏。
+
+- [x] **P0 协议与仓库初始化**。检查环境，建立 Go 与站点工程、配置 Schema、版本规则、接口样例和测试基线。明确首次部署的初始化路径。
+- [x] **P1 本地闭环**。先做单项目、单文件、单节点，再扩展到多项目、多来源和归档。使用临时目录与本地测试签名密钥。通过下方离线样例。
+- [x] **P2 Agent 和 Docker**。打通同步、验证、限速、Range、状态、持久化和断网恢复。提供双架构 Dockerfile、Compose、非 root 运行与构建工作流。
+- [x] **P3 持续发布**。实现 dist 历史、Actions 触发、S3 推送、Pages 静态清单更新和两个业务项目适配。验证重复、乱序和跨版本依赖。
+- [x] **P4 文档官网与后台**。项目和节点表单、YAML 差异、PR、发布任务、状态矩阵、部署助手、角色鉴权、真实错误反馈。完成浏览器验收。
+- [x] **P5 复审交付**。按验收清单回归，做故障演练。更新 README、部署、迁移和故障恢复说明。归纳真实环境仍需的最少配置。
+
+## 可直接使用的输入
+
+[离线测试样例](../tests/fixtures/distributor-demo/README.md) 为合成数据。用它提前验证完整性和版本切换，再核对真实上游格式。
+
+## 工作记录
+
+| 阶段 | 实现与决策 | 已执行命令和证据 | 仍需验证 |
+|---|---|---|---|
+| P0 | 空目录初始化 main，严格 YAML 和共享 v1 Schema，见 PROTOCOL.md | go test ./schemas、npm test 共用 cases.json | 真实域名及公钥 |
+| P1 | Release、固定文件、签名外部清单、分片 ZIP 和本地镜像 | TestReleaseAndBucket、TestDemo、TestZipAndResume | 超大数据规模 |
+| P2 | 非 root 只读容器、持久卷、独立 tcp4/tcp6 和出口预算 | 双平台 buildx、tests/docker.mjs、TestBandwidth | 原生 arm64 和外网 DNS |
+| P3 | dist 单写入者、Pages 独立部署、S3 SDK、业务转换 | actionlint、gofakes3 测试桶、TestAdapters、TestRevisionsAndReplay | 真实 Actions、R2、在线上游 |
+| P4 | Astro、Starlight、Vue 3、Access、细粒度 PAT、后台七个功能区 | npm ci、check、test、build、Wrangler 本地编译、e2e | 生产 Access、分支规则和凭据 |
+| P5 | 预览失败后重试丢失绑定已修复，手机表格重排，补强图片索引、历史保护、模拟权限测试 | go vet、go test -race、浏览器端到端与容器重建复验。截图在 evidence | 见 ACCEPTANCE.md |
+
+如需继续开发，先检查当前工作树和 [验收记录](ACCEPTANCE.md)，不要覆盖已有快照、真实凭据或未提交修改。

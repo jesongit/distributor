@@ -1,0 +1,13 @@
+id: wiki
+name: 已转换站点资料（未接入）
+enabled: false
+source:
+  type: http
+  version: site-preview
+  url: https://static.example.com/converted.zip
+  path: converted.zip
+  sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+rules:
+  - match: converted.zip
+    unzip: true
+    to: data

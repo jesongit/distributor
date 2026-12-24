@@ -1,0 +1,141 @@
+import { ref } from "vue"
+import type { Config } from "./config"
+export async function metadata(path: string) {
+  const r = await fetch("/api/v1/" + path, { cache: "no-cache" })
+  if (!r.ok) throw Error("目录暂不可读 · HTTP " + r.status)
+  const env = await r.json()
+  return JSON.parse(
+    new TextDecoder().decode(
+      Uint8Array.from(atob(env.payload), (x) => x.charCodeAt(0)),
+    ),
+  )
+}
+export function catalog() {
+  const index = ref<Config>({ projects: [] }),
+    nodes = ref<Config[]>([]),
+    states = ref<Config>({}),
+    loading = ref(false),
+    error = ref(""),
+    testing = ref(false)
+  let control = new AbortController()
+  async function refresh() {
+    loading.value = true
+    error.value = ""
+    try {
+      const [p, n] = await Promise.all([
+        metadata("projects.json"),
+        metadata("nodes.json"),
+      ])
+      if (p.revision !== n.revision) throw Error("正在切换目录，请稍后刷新")
+      index.value = p
+      nodes.value = n.nodes
+      states.value = {}
+    } catch (e) {
+      error.value = String(e)
+    } finally {
+      loading.value = false
+    }
+  }
+  const result = (n: Config, u: string, id: string, ref?: Config) => {
+    if (!n.enabled) return "已停用"
+    if (!ref) return "待发布"
+    const s = states.value[u]
+    if (!s) return "未检测"
+    if (s.error) return s.error
+    if (s.id !== n.id) return "节点不符"
+    const v = s.projects?.[id]
+    if (!v) return "待同步"
+    if (v.revision < ref.revision) return "版本落后"
+    if (v.revision === ref.revision && v.sha256 === ref.sha256 && v.version===ref.version && v.project===id) return "已就绪"
+    return "版本不符"
+  }
+  async function probe(urls: string[]) {
+    if (testing.value) return
+    const queue = [...new Set(urls)]
+    testing.value = true
+    control = new AbortController()
+    await Promise.all(
+      Array.from({ length: 3 }, async () => {
+        while (queue.length && !control.signal.aborted) {
+          const u = queue.pop()!,
+            url = u.replace(/\/$/, "") + "/status.json"
+          const signal = AbortSignal.any([
+            control.signal,
+            AbortSignal.timeout(5000),
+          ])
+          try {
+            const r = await fetch(url, {
+              signal,
+              cache: "no-store",
+              credentials: "omit",
+              redirect: "error",
+            })
+            states.value[u] = r.ok
+              ? await r.json()
+              : {
+                  error: r.status === 404 ? "缺少状态文件" : "HTTP " + r.status,
+                }
+          } catch {
+            let msg = signal.aborted ? "超时" : "网络失败"
+            if (!signal.aborted)
+              try {
+                await fetch(url, {
+                  signal,
+                  mode: "no-cors",
+                  method: "HEAD",
+                  credentials: "omit",
+                  redirect: "error",
+                })
+                msg = "跨域受限或状态无效"
+              } catch {}
+            states.value[u] = { error: control.signal.aborted ? "已取消" : msg }
+          }
+        }
+      }),
+    )
+    testing.value = false
+  }
+  return {
+    index,
+    nodes,
+    states,
+    error,
+    loading,
+    refresh,
+    probe,
+    testing,
+    result,
+    cancel: () => control.abort(),
+  }
+}
+export const date = (time?: string) =>
+  time ? new Date(time).toLocaleString("zh-CN", { hour12: false }) : "—"
+export const size = (n: number) =>
+  n < 1024
+    ? n + " B"
+    : n < 1048576
+      ? (n / 1024).toFixed(1) + " KB"
+      : (n / 1048576).toFixed(1) + " MB"
+export const short = (s?: string) => (s ? s.slice(0, 10) : "—")
+export const endpoint = (n: Config) =>
+  Object.entries(n.endpoints) as [string, string][]
+export const route = (path: string) =>
+  path.split("/").map(encodeURIComponent).join("/")
+export const labels: Record<string, string> = {
+  ipv4: "IPv4",
+  ipv6: "IPv6",
+  dual: "双栈",
+  agent: "Agent",
+  http: "HTTP",
+  s3: "S3 / R2",
+  "github-release": "GitHub Release",
+  manifest: "签名清单",
+  queued: "排队中",
+  in_progress: "执行中",
+  success: "成功",
+  failure: "失败",
+  cancelled: "已取消",
+  merged: "已合并",
+  open: "待合并",
+  closed: "已关闭",
+}

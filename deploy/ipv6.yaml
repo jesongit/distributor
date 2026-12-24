@@ -1,0 +1,7 @@
+services:
+  agent:
+    ports:
+      - "[::1]:8080:8080"
+networks:
+  default:
+    enable_ipv6: true

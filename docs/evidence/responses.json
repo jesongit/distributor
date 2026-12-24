@@ -1,0 +1,261 @@
+[
+  {
+    "url": "http://127.0.0.1:18770/api/v1/projects.json",
+    "status": 200,
+    "raw": {
+      "key_id": "02c08914d139a409",
+      "payload": "eyJjb25maWdfc2hhMjU2IjoiNGRlZDkzNDFkOWM2OGNmMDY1MmJhNjVmODk2NzJlNWU0MTYzNTUxYTE1YjgzNDhkMTIyYTYyMmYzODk3MDE3MSIsInJldmlzaW9uIjoxLCJwcm9qZWN0cyI6W3siaWQiOiJkZW1vIiwibmFtZSI6IuaYn+Wbvui1hOa6kOekuuS+iyIsImVuYWJsZWQiOnRydWUsInR5cGUiOiJodHRwIiwibGF0ZXN0Ijp7InByb2plY3QiOiJkZW1vIiwidmVyc2lvbiI6InIyIiwicmV2aXNpb24iOjEsInNoYTI1NiI6IjZiYWMxYzBlOTgzZmJhYTk3YWYzNzU4YWMxMmU1NWU1ZjQzYWE5MzQxNTdlZTM0NmIwZjgyYjI3ZGJiYzFjNTIiLCJwYXRoIjoicHJvamVjdHMvZGVtby9yMi9yMS5qc29uIn19XSwibm9kZXNfc2hhMjU2IjoiZDUyNWJmZGFhOWEzZGUyMTQ1NTBhNmFjNjRiYTg5MTEwNmY5MjJlNmU3MzIwOGI4MmU2MDY3ZjBlYmQ3ZmJmYiJ9",
+      "signature": "Uk7Szhmqvzg8j98R1+rKnJMEBqThe09Dc53MSKyzvIhnjJZli/U81tpLEXlZW/H63GkJu3YaSrdwMGcKTX+pDg=="
+    },
+    "decoded": {
+      "config_sha256": "4ded9341d9c68cf0652ba65f89672e5e4163551a15b8348d122a622f38970171",
+      "revision": 1,
+      "projects": [
+        {
+          "id": "demo",
+          "name": "星图资源示例",
+          "enabled": true,
+          "type": "http",
+          "latest": {
+            "project": "demo",
+            "version": "r2",
+            "revision": 1,
+            "sha256": "6bac1c0e983fbaa97af3758ac12e55e5f43aa934157ee346b0f82b27dbbc1c52",
+            "path": "projects/demo/r2/r1.json"
+          }
+        }
+      ],
+      "nodes_sha256": "d525bfdaa9a3de214550a6ac64ba891106f922e6e73208b82e6067f0ebd7fbfb"
+    }
+  },
+  {
+    "url": "http://127.0.0.1:18770/api/v1/nodes.json",
+    "status": 200,
+    "raw": {
+      "key_id": "02c08914d139a409",
+      "payload": "eyJyZXZpc2lvbiI6MSwiZmFtaWx5IjoiYWxsIiwibm9kZXMiOlt7ImlkIjoiZWRnZSIsIm5hbWUiOiLmnKzlnLAgQWdlbnQiLCJlbmFibGVkIjp0cnVlLCJ0eXBlIjoiYWdlbnQiLCJwcm9qZWN0cyI6WyJkZW1vIl0sImVuZHBvaW50cyI6eyJpcHY0IjoiaHR0cDovLzEyNy4wLjAuMToxODc3MSJ9LCJwcmlvcml0eSI6MX1dfQ==",
+      "signature": "Lv22aOsgakacdnCgjU7ATepfkNk2jddOkeYQF3MLDGJ/Z1PlBYo9hNKYe2ekyHzF5ijn6XcSr6P4qJ2+9wx9Bw=="
+    },
+    "decoded": {
+      "revision": 1,
+      "family": "all",
+      "nodes": [
+        {
+          "id": "edge",
+          "name": "本地 Agent",
+          "enabled": true,
+          "type": "agent",
+          "projects": [
+            "demo"
+          ],
+          "endpoints": {
+            "ipv4": "http://127.0.0.1:18771"
+          },
+          "priority": 1
+        }
+      ]
+    }
+  },
+  {
+    "url": "http://127.0.0.1:18770/api/v1/nodes/ipv4.json",
+    "status": 200,
+    "raw": {
+      "key_id": "02c08914d139a409",
+      "payload": "eyJyZXZpc2lvbiI6MSwiZmFtaWx5IjoiaXB2NCIsIm5vZGVzIjpbeyJpZCI6ImVkZ2UiLCJuYW1lIjoi5pys5ZywIEFnZW50IiwiZW5hYmxlZCI6dHJ1ZSwidHlwZSI6ImFnZW50IiwicHJvamVjdHMiOlsiZGVtbyJdLCJlbmRwb2ludHMiOnsiaXB2NCI6Imh0dHA6Ly8xMjcuMC4wLjE6MTg3NzEifSwicHJpb3JpdHkiOjF9XX0=",
+      "signature": "YG9Vmu8GJlNoTXzQ1Gmrc6mRsE7990T4gMu/k45qG6cHNPhWpzuvNoT5QON7bNxD950IllvTaHPES26jPNJJDQ=="
+    },
+    "decoded": {
+      "revision": 1,
+      "family": "ipv4",
+      "nodes": [
+        {
+          "id": "edge",
+          "name": "本地 Agent",
+          "enabled": true,
+          "type": "agent",
+          "projects": [
+            "demo"
+          ],
+          "endpoints": {
+            "ipv4": "http://127.0.0.1:18771"
+          },
+          "priority": 1
+        }
+      ]
+    }
+  },
+  {
+    "url": "http://127.0.0.1:18770/api/v1/nodes/ipv6.json",
+    "status": 200,
+    "raw": {
+      "key_id": "02c08914d139a409",
+      "payload": "eyJyZXZpc2lvbiI6MSwiZmFtaWx5IjoiaXB2NiIsIm5vZGVzIjpbXX0=",
+      "signature": "PX4xCaxG5hAVRzixzkN/eTvEVi2TUFzZ88MvfGzfa+lrSV4DZd6rPb7qnNUGx9ysBXHanfO0Y8+5oGsARHwxAg=="
+    },
+    "decoded": {
+      "revision": 1,
+      "family": "ipv6",
+      "nodes": []
+    }
+  },
+  {
+    "url": "http://127.0.0.1:18770/api/v1/projects/demo/latest.json",
+    "status": 200,
+    "raw": {
+      "key_id": "02c08914d139a409",
+      "payload": "eyJwcm9qZWN0IjoiZGVtbyIsInZlcnNpb24iOiJyMiIsInJldmlzaW9uIjoxLCJzaGEyNTYiOiI2YmFjMWMwZTk4M2ZiYWE5N2FmMzc1OGFjMTJlNTVlNWY0M2FhOTM0MTU3ZWUzNDZiMGY4MmIyN2RiYmMxYzUyIiwicGF0aCI6InByb2plY3RzL2RlbW8vcjIvcjEuanNvbiJ9",
+      "signature": "037vSELZqnOv7fpHf8Wy5eWMOjX/T0xpV7Zlfp+G44AaiUqVoXg2Azh5r/t6S6cJSyTtb2EQ3uSREzSNfv3rBg=="
+    },
+    "decoded": {
+      "project": "demo",
+      "version": "r2",
+      "revision": 1,
+      "sha256": "6bac1c0e983fbaa97af3758ac12e55e5f43aa934157ee346b0f82b27dbbc1c52",
+      "path": "projects/demo/r2/r1.json"
+    }
+  },
+  {
+    "url": "http://127.0.0.1:18770/api/v1/projects/demo/versions.json",
+    "status": 200,
+    "raw": {
+      "key_id": "02c08914d139a409",
+      "payload": "eyJwcm9qZWN0IjoiZGVtbyIsInZlcnNpb25zIjpbeyJwcm9qZWN0IjoiZGVtbyIsInZlcnNpb24iOiJyMiIsInJldmlzaW9uIjoxLCJzaGEyNTYiOiI2YmFjMWMwZTk4M2ZiYWE5N2FmMzc1OGFjMTJlNTVlNWY0M2FhOTM0MTU3ZWUzNDZiMGY4MmIyN2RiYmMxYzUyIiwicGF0aCI6InByb2plY3RzL2RlbW8vcjIvcjEuanNvbiJ9XX0=",
+      "signature": "ebF4F9Pb1xJuXNlGtMwhNzhfzsL4np8RHE5zJny8xDQd/PiU/4XMUJYjKYkYDXr9OjMD4CVUPyQZjQu2caE6Cw=="
+    },
+    "decoded": {
+      "project": "demo",
+      "versions": [
+        {
+          "project": "demo",
+          "version": "r2",
+          "revision": 1,
+          "sha256": "6bac1c0e983fbaa97af3758ac12e55e5f43aa934157ee346b0f82b27dbbc1c52",
+          "path": "projects/demo/r2/r1.json"
+        }
+      ]
+    }
+  },
+  {
+    "url": "http://127.0.0.1:18770/api/v1/projects/demo/r2/manifest.json",
+    "status": 200,
+    "raw": {
+      "key_id": "02c08914d139a409",
+      "payload": "eyJzY2hlbWFfdmVyc2lvbiI6MSwicHJvamVjdCI6ImRlbW8iLCJ2ZXJzaW9uIjoicjIiLCJyZXZpc2lvbiI6MSwiZmlsZXMiOlt7InBhdGgiOiJjYXRhbG9nLmpzb24iLCJzaXplIjo1NSwic2hhMjU2IjoiMDM0ODg0M2EzMWYwN2ZjNDczZTZhZjgxNDQ5MmQ5Nzc5YTJkNDIyNmQzZWEyODdlYzdkNmU2YTczODNiYWI3ZiIsInNvdXJjZXMiOlsiaHR0cDovLzEyNy4wLjAuMToxODc3MC9maXh0dXJlL2NhdGFsb2cuanNvbiJdfV19",
+      "signature": "a4i9Q6cVsKD4q6ku5J+EPVyKJuzEyJc3U07cGMDPXGBHEHxSMD6Ik4d7zxmdzNJqPk/Jhh2JnK/ywbfthcBYBw=="
+    },
+    "decoded": {
+      "schema_version": 1,
+      "project": "demo",
+      "version": "r2",
+      "revision": 1,
+      "files": [
+        {
+          "path": "catalog.json",
+          "size": 55,
+          "sha256": "0348843a31f07fc473e6af814492d9779a2d4226d3ea287ec7d6e6a7383bab7f",
+          "sources": [
+            "http://127.0.0.1:18770/fixture/catalog.json"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "url": "http://127.0.0.1:18770/api/v1/projects/demo/r2/r1.json",
+    "status": 200,
+    "raw": {
+      "key_id": "02c08914d139a409",
+      "payload": "eyJzY2hlbWFfdmVyc2lvbiI6MSwicHJvamVjdCI6ImRlbW8iLCJ2ZXJzaW9uIjoicjIiLCJyZXZpc2lvbiI6MSwiZmlsZXMiOlt7InBhdGgiOiJjYXRhbG9nLmpzb24iLCJzaXplIjo1NSwic2hhMjU2IjoiMDM0ODg0M2EzMWYwN2ZjNDczZTZhZjgxNDQ5MmQ5Nzc5YTJkNDIyNmQzZWEyODdlYzdkNmU2YTczODNiYWI3ZiIsInNvdXJjZXMiOlsiaHR0cDovLzEyNy4wLjAuMToxODc3MC9maXh0dXJlL2NhdGFsb2cuanNvbiJdfV19",
+      "signature": "a4i9Q6cVsKD4q6ku5J+EPVyKJuzEyJc3U07cGMDPXGBHEHxSMD6Ik4d7zxmdzNJqPk/Jhh2JnK/ywbfthcBYBw=="
+    },
+    "decoded": {
+      "schema_version": 1,
+      "project": "demo",
+      "version": "r2",
+      "revision": 1,
+      "files": [
+        {
+          "path": "catalog.json",
+          "size": 55,
+          "sha256": "0348843a31f07fc473e6af814492d9779a2d4226d3ea287ec7d6e6a7383bab7f",
+          "sources": [
+            "http://127.0.0.1:18770/fixture/catalog.json"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "url": "http://127.0.0.1:18771/status.json",
+    "status": 200,
+    "raw": {
+      "id": "edge",
+      "projects": {
+        "demo": {
+          "project": "demo",
+          "version": "r2",
+          "revision": 1,
+          "sha256": "6bac1c0e983fbaa97af3758ac12e55e5f43aa934157ee346b0f82b27dbbc1c52",
+          "path": "projects/demo/r2/r1.json",
+          "synced_at": "2026-12-24T09:26:30.9974684Z"
+        }
+      }
+    }
+  },
+  {
+    "url": "http://127.0.0.1:18771/projects/demo/latest.json",
+    "status": 200,
+    "raw": {
+      "project": "demo",
+      "version": "r2",
+      "revision": 1,
+      "sha256": "6bac1c0e983fbaa97af3758ac12e55e5f43aa934157ee346b0f82b27dbbc1c52",
+      "path": "projects/demo/r2/r1.json",
+      "synced_at": "2026-12-24T09:26:30.9974684Z"
+    }
+  },
+  {
+    "url": "http://127.0.0.1:18771/projects/demo/r2/manifest.json",
+    "status": 200,
+    "raw": {
+      "key_id": "02c08914d139a409",
+      "payload": "eyJzY2hlbWFfdmVyc2lvbiI6MSwicHJvamVjdCI6ImRlbW8iLCJ2ZXJzaW9uIjoicjIiLCJyZXZpc2lvbiI6MSwiZmlsZXMiOlt7InBhdGgiOiJjYXRhbG9nLmpzb24iLCJzaXplIjo1NSwic2hhMjU2IjoiMDM0ODg0M2EzMWYwN2ZjNDczZTZhZjgxNDQ5MmQ5Nzc5YTJkNDIyNmQzZWEyODdlYzdkNmU2YTczODNiYWI3ZiIsInNvdXJjZXMiOlsiaHR0cDovLzEyNy4wLjAuMToxODc3MC9maXh0dXJlL2NhdGFsb2cuanNvbiJdfV19",
+      "signature": "a4i9Q6cVsKD4q6ku5J+EPVyKJuzEyJc3U07cGMDPXGBHEHxSMD6Ik4d7zxmdzNJqPk/Jhh2JnK/ywbfthcBYBw=="
+    },
+    "decoded": {
+      "schema_version": 1,
+      "project": "demo",
+      "version": "r2",
+      "revision": 1,
+      "files": [
+        {
+          "path": "catalog.json",
+          "size": 55,
+          "sha256": "0348843a31f07fc473e6af814492d9779a2d4226d3ea287ec7d6e6a7383bab7f",
+          "sources": [
+            "http://127.0.0.1:18770/fixture/catalog.json"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "url": "http://127.0.0.1:18771/projects/demo/r2/catalog.json",
+    "status": 200,
+    "raw": {
+      "version": "r2",
+      "title": "第二版",
+      "icon": "star.svg"
+    }
+  },
+  {
+    "url": "http://127.0.0.1:18771/healthz",
+    "status": 204,
+    "raw": ""
+  },
+  {
+    "url": "http://127.0.0.1:18771/probe.bin",
+    "status": 206,
+    "raw": "00000000000000000000000000000000"
+  }
+]

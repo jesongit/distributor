@@ -1,0 +1,378 @@
+package dist
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"golang.org/x/time/rate"
+	"gopkg.in/yaml.v3"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+type Config struct {
+	ID          string   `yaml:"id"`
+	Roots       []string `yaml:"roots"`
+	Keys        []string `yaml:"keys"`
+	Hosts       []string `yaml:"hosts"`
+	Projects    []string `yaml:"projects"`
+	Private     bool     `yaml:"private"`
+	Local       bool     `yaml:"test_loopback"`
+	Data        string   `yaml:"data"`
+	Listen4     string   `yaml:"listen4"`
+	Listen6     string   `yaml:"listen6"`
+	CORS        string   `yaml:"cors"`
+	Interval    int      `yaml:"interval_seconds"`
+	MaxBytes    int64    `yaml:"max_bytes"`
+	Concurrency int      `yaml:"concurrency"`
+	PerRequest  int      `yaml:"request_bps"`
+	Total       int      `yaml:"total_bps"`
+}
+type Ready struct {
+	Ref
+	Time time.Time `json:"synced_at"`
+}
+type Status struct {
+	ID       string           `json:"id"`
+	Projects map[string]Ready `json:"projects"`
+}
+type Agent struct {
+	Config
+	mu     sync.RWMutex
+	status Status
+	paths  map[string]string
+	limit  *rate.Limiter
+	slots  chan struct{}
+}
+
+func ReadConfig(file string) (Config, error) {
+	b, e := os.ReadFile(file)
+	if e != nil {
+		return Config{}, e
+	}
+	var c Config
+	d := yaml.NewDecoder(bytes.NewReader(b))
+	d.KnownFields(true)
+	if e = d.Decode(&c); e != nil {
+		return c, errors.New("本地配置格式错误")
+	}
+	return c, nil
+}
+func (a *Agent) policy() Policy { return Policy{Hosts: a.Hosts, Local: a.Local} }
+func New(c Config) (*Agent, error) {
+	if !idRE.MatchString(c.ID) || len(c.Roots) == 0 || len(c.Keys) == 0 || c.Data == "" || c.Concurrency < 0 || c.Concurrency > 128 || c.MaxBytes < 0 || c.Total < 0 || c.PerRequest < 0 {
+		return nil, errors.New("节点配置不完整")
+	}
+	for _, k := range c.Keys {
+		if len(Key(k)) != 32 {
+			return nil, errors.New("无效公钥")
+		}
+	}
+	for _, id := range c.Projects {
+		if !idRE.MatchString(id) {
+			return nil, denied
+		}
+	}
+	a := &Agent{Config: c, status: Status{c.ID, map[string]Ready{}}, paths: map[string]string{}, slots: make(chan struct{}, max(1, c.Concurrency)), limit: limiter(c.Total)}
+	for _, u := range c.Roots {
+		if a.policy().Allow(u) != nil {
+			return nil, denied
+		}
+	}
+	abs, e := filepath.Abs(c.Data)
+	if e != nil || filepath.Dir(abs) == abs {
+		return nil, denied
+	}
+	a.Data = abs
+	if e := os.MkdirAll(c.Data, 0755); e != nil {
+		return nil, e
+	}
+	if e := a.recover(); e != nil {
+		return nil, e
+	}
+	return a, nil
+}
+func (a *Agent) public(name string) string { return filepath.Join(a.Data, "public", name) }
+func (a *Agent) Status() Status {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	s := Status{a.ID, map[string]Ready{}}
+	for k, v := range a.status.Projects {
+		s.Projects[k] = v
+	}
+	return s
+}
+func (a *Agent) record(m Manifest, r Ready) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	dir := Dir(m.Project, m.Version)
+	for _, f := range m.Files {
+		a.paths["/"+dir+"/"+f.Path] = f.Hash
+	}
+	a.paths["/"+dir+"/manifest.json"] = ""
+	a.status.Projects[m.Project] = r
+}
+func (a *Agent) recover() error {
+	if e := filepath.WalkDir(a.Data, func(_ string, d os.DirEntry, e error) error {
+		if e != nil {
+			return e
+		}
+		if d.Type()&os.ModeSymlink != 0 {
+			return denied
+		}
+		return nil
+	}); e != nil {
+		return e
+	}
+	return filepath.WalkDir(a.Data, func(name string, d os.DirEntry, e error) error {
+		if e != nil {
+			return e
+		}
+		if d.Type()&os.ModeSymlink != 0 {
+			return denied
+		}
+		if d.IsDir() || d.Name() != "latest.json" {
+			return nil
+		}
+		id := filepath.Base(filepath.Dir(name))
+		if !idRE.MatchString(id) || a.public("projects/"+id+"/latest.json") != name {
+			return nil
+		}
+		var r Ready
+		b, e := os.ReadFile(name)
+		if e != nil || json.Unmarshal(b, &r) != nil || r.Project != id {
+			return corrupt
+		}
+		dirs, _ := os.ReadDir(filepath.Dir(name))
+		var found bool
+		for _, dir := range dirs {
+			if !dir.IsDir() {
+				continue
+			}
+			root := filepath.Join(filepath.Dir(name), dir.Name())
+			b, e = os.ReadFile(filepath.Join(root, "manifest.json"))
+			if e != nil {
+				return e
+			}
+			var m Manifest
+			h, e := decode(b, a.Keys, &m, false)
+			if e != nil || h != m.Ref().Hash || m.Check(a.policy()) != nil || m.Project != id || Slug(m.Version) != dir.Name() {
+				return corrupt
+			}
+			if m.Revision > r.Revision {
+				// 同版修订在替换 manifest 之后、提交 latest 之前断电，回到旧签名原文。
+				if m.Version != r.Version {
+					continue
+				}
+				backup, err := os.ReadFile(filepath.Join(a.Data, "records", id, fmt.Sprintf("%d.json", r.Revision)))
+				if err != nil {
+					return corrupt
+				}
+				var saved Manifest
+				if digest, err := decode(backup, a.Keys, &saved, false); err != nil || digest != r.Hash || saved.Ref() != r.Ref || saved.Check(a.policy()) != nil {
+					return corrupt
+				}
+				m = saved
+				if err = atomic(filepath.Join(root, "manifest.json"), backup); err != nil {
+					return err
+				}
+			}
+			for _, f := range m.Files {
+				if !valid(filepath.Join(root, f.Path), f.Hash, f.Size) {
+					return corrupt
+				}
+			}
+			if m.Ref() == r.Ref {
+				found = true
+			}
+			a.record(m, r)
+		}
+		if !found {
+			return corrupt
+		}
+		return nil
+	})
+}
+func (a *Agent) Sync() error {
+	var best Index
+	var raw []byte
+	var nodes Nodes
+	var origin string
+	file := filepath.Join(a.Data, "index.json")
+	if b, e := os.ReadFile(file); e == nil {
+		if _, e = decode(b, a.Keys, &best, false); e != nil {
+			return e
+		}
+		raw = b
+	} else if !os.IsNotExist(e) {
+		return e
+	}
+	for _, root := range a.Roots {
+		base := strings.TrimRight(root, "/") + "/api/v1/"
+		b, e := a.policy().Read(base + "projects.json")
+		if e != nil {
+			continue
+		}
+		var idx Index
+		if _, e = decode(b, a.Keys, &idx, false); e != nil || idx.Revision < best.Revision || idx.Revision == best.Revision && !bytes.Equal(JSON(idx), JSON(best)) {
+			continue
+		}
+		nb, e := a.policy().Read(base + "nodes.json")
+		if e != nil {
+			continue
+		}
+		var ns Nodes
+		if h, e := decode(nb, a.Keys, &ns, false); e != nil || h != idx.NodesHash || ns.Revision != idx.Revision || ns.Family != "all" {
+			continue
+		}
+		best = idx
+		nodes = ns
+		origin = base
+		raw = b
+	}
+	if origin == "" {
+		return errors.New("没有可信且足够新的目录")
+	}
+	if e := a.pin(file, raw, best); e != nil {
+		return e
+	}
+	allowed := a.Projects
+	if !a.Private {
+		allowed = nil
+		for _, n := range nodes.Nodes {
+			if n.ID == a.ID && n.Enabled && n.Type == "agent" {
+				for _, id := range n.Projects {
+					if slices.Contains(a.Projects, id) {
+						allowed = append(allowed, id)
+					}
+				}
+			}
+		}
+	}
+	var errs []error
+	for _, c := range best.Projects {
+		if !slices.Contains(allowed, c.ID) || !c.Enabled || c.Latest == nil {
+			continue
+		}
+		r := *c.Latest
+		if r.Project != c.ID || r.Path != fmt.Sprintf("%s/r%d.json", Dir(c.ID, r.Version), r.Revision) {
+			return corrupt
+		}
+		if a.Status().Projects[c.ID].Ref == r {
+			continue
+		}
+		var err error = corrupt
+		for _, base := range append([]string{origin}, a.Roots...) {
+			if base != origin {
+				base = strings.TrimRight(base, "/") + "/api/v1/"
+			}
+			b, e := a.policy().Read(base + r.Path)
+			if e != nil {
+				continue
+			}
+			if err = a.Install(r, b); err == nil {
+				break
+			}
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", c.ID, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+func (a *Agent) Install(r Ref, b []byte) error {
+	var m Manifest
+	h, e := decode(b, a.Keys, &m, false)
+	if e != nil || h != r.Hash || m.Ref() != r || m.Check(a.policy()) != nil {
+		return corrupt
+	}
+	unlock, e := lock(filepath.Join(a.Data, m.Project+".lock"))
+	if e != nil {
+		return e
+	}
+	defer unlock()
+	name := a.public("projects/" + m.Project + "/latest.json")
+	if prev, e := os.ReadFile(name); e == nil {
+		var old Ready
+		if json.Unmarshal(prev, &old) != nil || old.Revision > r.Revision || old.Revision == r.Revision && old.Ref != r {
+			return errors.New("拒绝回退或同序冲突")
+		}
+		if old.Ref == r {
+			return nil
+		}
+	} else if !os.IsNotExist(e) {
+		return e
+	}
+	if e = a.space(m); e != nil {
+		return e
+	}
+	stage, e := os.MkdirTemp(a.Data, ".stage-")
+	if e != nil {
+		return e
+	}
+	defer os.RemoveAll(stage)
+	if e = a.materialize(m, stage); e != nil {
+		return e
+	}
+	if e = os.Chmod(stage, 0755); e != nil {
+		return e
+	}
+	if e = atomic(filepath.Join(stage, "manifest.json"), b); e != nil {
+		return e
+	}
+	dest := a.public(Dir(m.Project, m.Version))
+	if e = os.MkdirAll(filepath.Dir(dest), 0755); e != nil {
+		return e
+	}
+	if _, e = os.Stat(dest); e == nil {
+		prev, e := os.ReadFile(filepath.Join(dest, "manifest.json"))
+		if e != nil {
+			return e
+		}
+		var before Manifest
+		if _, e = decode(prev, a.Keys, &before, false); e != nil || before.Version != m.Version || len(before.Files) != len(m.Files) {
+			return corrupt
+		}
+		for i, f := range m.Files {
+			v := before.Files[i]
+			if f.Path != v.Path || f.Hash != v.Hash || !valid(filepath.Join(dest, f.Path), f.Hash, f.Size) {
+				return corrupt
+			}
+		}
+		if e = atomic(filepath.Join(a.Data, "records", m.Project, fmt.Sprintf("%d.json", before.Revision)), prev); e != nil {
+			return e
+		}
+		if e = atomic(filepath.Join(dest, "manifest.json"), b); e != nil {
+			return e
+		}
+	} else if e = os.Rename(stage, dest); e != nil {
+		return e
+	}
+	ready := Ready{r, time.Now().UTC()}
+	if e = atomic(name, JSON(ready)); e != nil {
+		return e
+	}
+	a.record(m, ready)
+	return atomic(a.public("status.json"), JSON(a.Status()))
+}
+func (a *Agent) pin(file string, raw []byte, next Index) error {
+	unlock, e := lock(file + ".lock")
+	if e != nil {
+		return e
+	}
+	defer unlock()
+	if b, e := os.ReadFile(file); e == nil {
+		var prev Index
+		if _, e = decode(b, a.Keys, &prev, false); e != nil || prev.Revision > next.Revision || prev.Revision == next.Revision && !bytes.Equal(JSON(prev), JSON(next)) {
+			return corrupt
+		}
+	} else if !os.IsNotExist(e) {
+		return e
+	}
+	return atomic(file, raw)
+}

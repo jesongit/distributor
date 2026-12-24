@@ -1,0 +1,10 @@
+id: data
+name: 星笺资料
+enabled: false
+source:
+  type: github-release
+  repo: jesongit/planet-data
+  adapter: planet-data
+  tiers: [standard]
+  extract_images: true
+  public_key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=

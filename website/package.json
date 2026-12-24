@@ -1,0 +1,35 @@
+{
+  "name": "distributor-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "astro build",
+    "test": "tsx --test tests/*.test.ts",
+    "demo": "tsx tests/demo.ts",
+    "start": "npm ci --no-fund --no-audit && npm run build && npm run demo",
+    "e2e": "tsx tests/e2e.ts",
+    "check": "vue-tsc --noEmit",
+    "postinstall": "node scripts/schema.mjs"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.4",
+    "@astrojs/vue": "^7.1.7",
+    "@types/node": "^26.6.12",
+    "ajv": "^8.20.0",
+    "astro": "^7.5.3",
+    "diff": "^10.0.1",
+    "jose": "^6.3.1",
+    "lucide-vue-next": "^1.0.0",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "vue": "^3.5.48",
+    "vue-tsc": "^3.4.4",
+    "wrangler": "^4.177.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

@@ -1,0 +1,8 @@
+id: toolbox
+name: 星笺工具箱
+enabled: false
+source:
+  type: github-release
+  repo: jesongit/planet-toolbox
+  adapter: toolbox
+  public_key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=

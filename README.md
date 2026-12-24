@@ -1,0 +1,75 @@
+# Distributor
+
+用于公开文件的版本发布和镜像。Go 程序负责生成签名清单、拉取快照、静态下载和 S3 推送。Astro、Starlight、Vue 3 共用一个 Pages 站点。只有管理员操作进入 Functions。
+
+## 部署 Agent
+
+[服务器部署步骤](docs/QUICKSTART.md) · [中心、密钥和回滚](docs/DEPLOY.md)
+
+```sh
+docker pull ghcr.io/jesongit/distributor:v0.1.0
+docker run --rm ghcr.io/jesongit/distributor:v0.1.0 version
+```
+
+Agent 需要一个提供签名清单的 HTTPS 站点、可信发布公钥和项目列表。仅运行镜像不会自动生成业务资源或管理后台。
+
+## 本机验收
+
+使用 Go 1.26.5、Git、Node 24 和 npm。在仓库根目录运行以下命令。首次安装需能访问 Go 模块代理和 npm。
+
+```sh
+npm --prefix website run start
+```
+
+[公开目录](http://127.0.0.1:18770/) · [模拟登录](http://127.0.0.1:18770/login) · [节点状态](http://127.0.0.1:18771/status.json) · [固定下载](http://127.0.0.1:18771/projects/demo/r2/catalog.json)
+
+沙箱仅监听 IPv4 回环，使用 out 下的临时 Git 工作副本和一次性签名密钥。启动后检查项目「星图资源示例」，点击版本与文件、检查绑定节点、检测文件。r2 的 catalog.json 长度 55 字节，SHA-256 为 `0348843a31f07fc473e6af814492d9779a2d4226d3ea287ec7d6e6a7383bab7f`。Ctrl+C 停止。后台演示可在根目录 PowerShell 运行 `New-Item -ItemType File out/stop-demo` 停止。无需线上凭据，也不会写远程仓库。重新演示可直接运行 `npm --prefix website run demo`。
+
+运行 `npm --prefix website run e2e` 在独立端口从空目录自动完成 PR、Agent 拉取与下载验收。默认使用 Windows 标准安装路径下的 Chrome，其他环境设置 CHROME_PATH。查看[验收记录](docs/ACCEPTANCE.md)、[移动端截图](docs/evidence/mobile.png)和[开发计划](docs/DEVELOPMENT_PLAN.md)。
+
+## 维护入口
+
+| 文档 | 适用场景 |
+| --- | --- |
+| [设计和边界](docs/ARCHITECTURE.md) | 数据流、故障隔离、上游兼容性 |
+| [静态协议](docs/PROTOCOL.md) | 签名字节、URL、缓存、权限和响应 |
+| [部署和回滚](docs/DEPLOY.md) | Docker、IPv6、Actions、Pages、密钥配置 |
+| [管理手册](docs/ADMIN.md) | 接入项目、登记节点、审批、恢复、故障处理 |
+
+### Go CLI
+
+```sh
+go build -o out/distributor ./cmd/distributor
+out/distributor help
+out/distributor validate --registry registry
+out/distributor publish --out out/v1 --init --dry-run
+out/distributor publish --out out/v1 --init
+out/distributor verify-dist --out out/v1
+out/distributor sync --config agent.yaml
+out/distributor verify --config agent.yaml
+out/distributor clean --config agent.yaml --dry-run
+out/distributor agent --config agent.yaml
+```
+
+Windows 构建时将输出名改为 out/distributor.exe。发布用环境变量见部署文档。registry 默认空，examples 为停用示例。--init 只在首次创建目录时使用。命令默认向标准输出返回 JSON 摘要，错误在标准错误。签名失败、上游错误、预算不足返回非零。push 单独推送已验证版本。管理任务不接收 shell 命令。
+
+### 本地检查
+
+```sh
+go vet ./...
+go test -race ./...
+docker compose config --quiet
+docker buildx build --platform linux/amd64,linux/arm64 --load -t distributor:local .
+node tests/docker.mjs
+cd website
+npm ci
+npm run check
+npm test
+npm run build
+npx wrangler pages functions build --outdir ../out/functions
+npm run e2e
+```
+
+收到离线镜像包后可用 `docker image load -i distributor-linux.tar` 导入 distributor:local，配置 agent.yaml 后执行 `docker compose up -d --no-build`。
+
+Docker 测试需先生成本机 Go 可执行文件，使用独立命名卷和回环测试上游。多平台本地导入要求支持多平台清单的镜像存储，其他环境先只构建宿主平台。测试不需要发布权限。仓库不包含生产域名、私钥或真实桶配置。

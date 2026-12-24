@@ -1,0 +1,14 @@
+/.local/
+/out/
+*.exe
+*.key
+.env
+agent.yaml
+website/.astro/
+website/dist/
+website/node_modules/
+website/.wrangler/
+website/.dev.vars
+*.log
+*.tmp
+website/src/validators.js

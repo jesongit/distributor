@@ -1,0 +1,15 @@
+id: edge
+roots: [https://dist.example.com]
+keys: ["替换为独立渠道获取的发布公钥Base64"]
+hosts: [dist.example.com, github.com, release-assets.githubusercontent.com, objects.githubusercontent.com]
+projects: [demo]
+private: false
+data: /data
+listen4: "0.0.0.0:8080"
+listen6: ""
+cors: https://dist.example.com
+interval_seconds: 900
+max_bytes: 107374182400
+concurrency: 8
+request_bps: 50000000
+total_bps: 150000000

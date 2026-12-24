@@ -1,0 +1,10 @@
+**
+!cmd
+!cmd/**
+!internal
+!internal/**
+!schemas
+!schemas/**
+!go.mod
+!go.sum
+**/*_test.go

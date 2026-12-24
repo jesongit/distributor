@@ -1,0 +1,136 @@
+import * as schemas from "./validators.js"
+import { parse, stringify } from "yaml"
+export type Kind = "projects" | "nodes"
+export type Config = Record<string, any>
+export type Files = Record<string, string>
+export const validID = (id: string) =>
+  typeof id === "string" &&
+  /^[a-z][a-z0-9-]{0,47}$/.test(id) &&
+  !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(id)
+export const validPath = (name: string) =>
+  /^registry\/(projects|nodes)\/[a-z][a-z0-9-]{0,47}\.yaml$/.test(name)
+export function read(text: string): Config {
+  if (typeof text !== "string" || new TextEncoder().encode(text).length > 65536)
+    throw Error("单份配置限 64 KiB")
+  const x = parse(text, { maxAliasCount: 0, uniqueKeys: true })
+  if (!x || !validID(x.id))
+    throw Error("ID 必须以小写字母开头，仅允许小写字母、数字和短横线")
+  return x
+}
+export const serialize = (x: Config) =>
+  stringify(x, {
+    sortMapEntries: true,
+    lineWidth: 0,
+    aliasDuplicateObjects: false,
+  })
+function safe(s: string) {
+  return (
+    s.normalize() === s &&
+    !/[\\:%?#*<>|"'\x00-\x1f]/.test(s) &&
+    s
+      .split("/")
+      .every(
+        (t) =>
+          t &&
+          !/^\.|\.$|^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i.test(t) &&
+          t.trim() === t,
+      )
+  )
+}
+export function validate(
+  kind: Kind,
+  x: Config,
+  hosts: string[],
+  local = false,
+) {
+  const fn: any = kind === "projects" ? schemas.project : schemas.node
+  if (!fn(x)) {
+    const e = fn.errors[0]
+    throw Error(
+      "配置字段无效 " +
+        e.instancePath +
+        " " +
+        (e.params.additionalProperty || e.params.missingProperty || e.keyword),
+    )
+  }
+  if (!validID(x.id) || (x.enabled && x.archived))
+    throw Error("ID 或归档状态无效")
+  const source = x.source
+  const urls: string[] =
+    kind === "nodes"
+      ? Object.values(x.endpoints)
+      : source.url
+        ? [source.url]
+        : []
+  for (const raw of urls) {
+    let u: URL
+    try {
+      u = new URL(raw)
+    } catch {
+      throw Error("地址无效")
+    }
+    if (
+      !hosts.includes(u.hostname) ||
+      raw.includes("\\") ||
+      u.username ||
+      u.password ||
+      u.search ||
+      u.hash ||
+      (!(local && u.hostname === "127.0.0.1" && u.protocol === "http:") &&
+        (u.protocol !== "https:" ||
+          u.port ||
+          !u.hostname.includes(".") ||
+          /^\d+\.\d+\.\d+\.\d+$/.test(u.hostname) ||
+          u.hostname.endsWith(".local")))
+    )
+      throw Error("请使用已批准的 HTTPS 地址")
+  }
+  if (kind === "nodes") return
+  if (
+    (source.repo && !safe(source.repo)) ||
+    (source.path && !safe(source.path)) ||
+    (source.tag && !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,95}$/.test(source.tag))
+  )
+    throw Error("来源路径或标签不合法")
+  if (
+    (source.type === "manifest" || source.adapter) &&
+    (!/^[a-zA-Z0-9+/]{43}=$/.test(source.public_key) ||
+      (source.adapter && source.type !== "github-release"))
+  )
+    throw Error("检查适配器及上游公钥")
+  for (const rule of x.rules || []) {
+    if (
+      (rule.to && !safe(rule.to.replace(/\/$/, ""))) ||
+      [rule.match, rule.member || ""].some(
+        (v) => v.includes("..") || /[\\:]/.test(v),
+      )
+    )
+      throw Error("筛选或映射路径不安全")
+  }
+}
+export function canonical(
+  files: Files,
+  changes: Files,
+  hosts: string[],
+  local = false,
+) {
+  const out: Files = {}
+  for (const [name, raw] of Object.entries({ ...files, ...changes })) {
+    if (!validPath(name)) throw Error("配置路径不允许")
+    const x = read(raw),
+      kind = name.split("/")[1] as Kind
+    if (name !== "registry/" + kind + "/" + x.id + ".yaml")
+      throw Error("文件名与 ID 不一致")
+    validate(kind, x, hosts, local)
+    if (kind === "nodes")
+      for (const id of x.projects)
+        if (
+          !Object.hasOwn(changes, "registry/projects/" + id + ".yaml") &&
+          !Object.hasOwn(files, "registry/projects/" + id + ".yaml")
+        )
+          throw Error("未登记的项目 " + id)
+    if (Object.hasOwn(changes, name) && serialize(x) !== files[name])
+      out[name] = serialize(x)
+  }
+  return out
+}

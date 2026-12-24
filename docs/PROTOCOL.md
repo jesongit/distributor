@@ -1,0 +1,49 @@
+# v1 协议和授权
+
+Publisher 读取 main 上的严格 YAML（schemas/*.v1.json），只信任运维在环境设置的主机和桶。文件按相对路径排序，NFC，大小写折叠后不能重复。原始版本另存，安全短标签直接作目录，其余使用 ~ 加 SHA-256。公开目录为 /api/v1，下文省略前缀。projects.json、nodes.json 和 nodes/{ipv4,ipv6}.json 按登记内容与目标变化递增 revision。projects/{id}/latest.json 和 versions.json 引用 {version}/r{revision}.json，不可变清单另有 manifest.json 新修订别名。只改变源地址也需更新修订。业务版本不能退回已被替代的旧版本。
+
+签名信封为 key_id、payload、signature，后两项用标准带填充 Base64，签名输入为解码后原始字节。key_id 为原始公钥 SHA-256 的前 16 位十六进制。先验证 Ed25519 再解码业务 JSON，入口的 sha256 指向清单 payload。轮换先向节点加入新公钥，再更换发布密钥，历史验证所需公钥长期保留。上游使用独立公钥，原信封按原字节下载。浏览器只展示 HTTPS 来源，节点负责验签。静态节点本地 latest 是就绪指针，status 汇总本机记录，不是心跳。
+
+| 主体 | 权限 |
+| --- | --- |
+| 访客 | GET /api/v1、节点就绪内容，手动测试 |
+| Access 管理员 | 读取配置和任务，校验、提 PR、触发固定任务 |
+| 合并管理员 | 另需最新提交受审、检查通过和仓库允许合并 |
+| 发布任务 | 读授权来源、签名、写 dist 和预置目标 |
+| 节点 | 仅拉取，不能把中心配置当作本地权限 |
+
+本地磁盘和部署者属于信任边界。外部清单、ZIP、事件参数、浏览器表单均不可信。私钥、令牌和私有地址不进入清单。首发显式初始化，之后从历史继续。CLI 成功返回 0，运行失败 1，用法错误 2。
+
+## 静态读接口
+
+完整的本机样例见 [responses.json](evidence/responses.json)，每项含请求地址、状态、原始 JSON 及可读的已解码载荷。采样使用临时身份，重启后签名和时间会改变。公开元数据按 HTTPS 信任站点展示，Agent 独立验签。示例中的业务版本 r2 首次登记，平台 revision 因而是 1。
+
+| 根 | 路径 | 结果 |
+| --- | --- | --- |
+| 中心 /api/v1 | projects.json | 目录 revision、config_sha256、nodes_sha256 及已启用项目的 latest |
+| 中心 /api/v1 | nodes.json、nodes/ipv4.json、nodes/ipv6.json | family 分别为 all、ipv4、ipv6。没有独立入口时为空数组 |
+| 中心 /api/v1 | projects/demo/latest.json、projects/demo/versions.json | 版本引用及历史修订数组 |
+| 中心 /api/v1 | projects/demo/r2/manifest.json、projects/demo/r2/r1.json | 该版本当前和不可变指定修订，含 files、来源、归档依赖 |
+| 节点 | /status.json、/projects/demo/latest.json | 明文就绪信息，path 引用中心 /api/v1 下的修订，不是节点文件路径 |
+| 节点 | /projects/demo/r2/manifest.json | 节点已验证的签名信封 |
+| 节点 | /projects/demo/r2/catalog.json | 固定文件。请求 Range 时返回 206 及 Content-Range |
+| Agent | /probe.bin、/healthz | 64 KiB 探测文件、无内容的 204 存活响应 |
+
+```sh
+curl -f http://127.0.0.1:18770/api/v1/projects.json
+curl -f http://127.0.0.1:18770/api/v1/nodes/ipv6.json
+curl -f http://127.0.0.1:18770/api/v1/projects/demo/versions.json
+curl -f http://127.0.0.1:18770/api/v1/projects/demo/r2/r1.json
+curl -f http://127.0.0.1:18771/status.json
+curl -I http://127.0.0.1:18771/projects/demo/r2/catalog.json
+curl -i -r 0-15 http://127.0.0.1:18771/projects/demo/r2/catalog.json
+curl -i -r 0-31 http://127.0.0.1:18771/probe.bin
+```
+
+Pages 生产站 /api/v1 每次重新验证，管理 API no-store。节点状态、最新入口、清单和探测文件 no-cache，固定资源 public、immutable、一年，ETag 为带引号的文件 SHA-256。资源支持条件请求 304、HEAD 和可选 OPTIONS。缺件或非法路径 404，不支持方法 405，区间越界 416，并发占满 429。管理接口错误见 [管理手册](ADMIN.md)。
+
+## 来源格式和路径规则
+
+HTTP 明确版本、文件名和摘要。外部 manifest 使用 schemas/manifest.v1.json 的原始 UTF-8 JSON 加上游签名信封，project 必须相同，输入 files 给出可直取文件。需要解压时提供 ZIP 本体并配置 rules。GitHub 发布先锁定 tag，再按返回的附件下载地址取数据。所有协议均要求运维显式授权实际主机，HTTPS 默认 443，禁用 URL 账户、查询和散列，重定向签名参数只随当次下载使用。私有网络只允许隔离测试模式的显式 HTTP 回环地址。生产主机白名单不应包含第三方可控制的 DNS。
+
+路径必须是 NFC 相对路径，不使用空段、点开头段、Windows 设备名、冒号或反斜杠，不与 manifest.json、其他文件或父目录冲突。原始版本仅在满足 96 字符内、小写安全 ASCII、非保留名时直接用作目录，其他版本目录使用 ~ 加原版本 UTF-8 的 SHA-256。优先从 ref.path 取得目录。归档项 sources 指向 ZIP，archive 给出 ZIP 的 sha256、size、member，顶层摘要和大小针对输出文件。

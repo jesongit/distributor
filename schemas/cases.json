@@ -1,0 +1,60 @@
+[
+  {
+    "kind": "project",
+    "ok": true,
+    "value": {
+      "id": "demo",
+      "name": "演示",
+      "enabled": true,
+      "source": {
+        "type": "github-release",
+        "repo": "example/demo"
+      }
+    }
+  },
+  {
+    "kind": "node",
+    "ok": true,
+    "value": {
+      "id": "edge",
+      "name": "边缘",
+      "enabled": true,
+      "type": "agent",
+      "priority": 1,
+      "endpoints": {
+        "dual": "https://example.com"
+      },
+      "projects": [
+        "demo"
+      ]
+    }
+  },
+  {
+    "kind": "project",
+    "ok": false,
+    "value": {
+      "id": "../test",
+      "name": "x",
+      "enabled": true,
+      "source": {
+        "type": "http"
+      }
+    }
+  },
+  {
+    "kind": "node",
+    "ok": false,
+    "value": {
+      "id": "edge",
+      "name": "x",
+      "enabled": true,
+      "type": "agent",
+      "priority": 1,
+      "endpoints": {
+        "dual": "https://example.com"
+      },
+      "projects": [],
+      "cmd": "x"
+    }
+  }
+]

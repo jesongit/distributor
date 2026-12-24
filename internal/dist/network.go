@@ -1,0 +1,109 @@
+package dist
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/netip"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+)
+
+const maxFile int64 = 16 << 30
+const maxMeta = 32 << 20
+
+type Policy struct {
+	Hosts   []string
+	Local   bool
+	Timeout time.Duration
+	API     string
+}
+
+var denied = errors.New("来源未授权")
+
+func (p Policy) Allow(raw string) error {
+	u, e := url.Parse(raw)
+	if e != nil || u.User != nil || u.Hostname() == "" || u.Fragment != "" || u.RawQuery != "" || strings.ContainsAny(raw, "\\?#") || !slices.Contains(p.Hosts, u.Hostname()) {
+		return denied
+	}
+	if p.Local && u.Scheme == "http" && net.ParseIP(u.Hostname()).IsLoopback() {
+		return nil
+	}
+	if u.Scheme != "https" || u.Port() != "" && u.Port() != "443" || net.ParseIP(u.Hostname()) != nil || !strings.Contains(u.Hostname(), ".") || strings.HasSuffix(u.Hostname(), ".local") {
+		return denied
+	}
+	return nil
+}
+func (p Policy) client() *http.Client {
+	t := p.Timeout
+	if t == 0 {
+		t = time.Hour
+	}
+	tr := &http.Transport{DisableCompression: true, DisableKeepAlives: true, ResponseHeaderTimeout: 20 * time.Second, DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+		h, port, _ := net.SplitHostPort(addr)
+		ips, e := net.DefaultResolver.LookupNetIP(ctx, "ip", h)
+		if e != nil {
+			return nil, e
+		}
+		var dial net.Dialer
+		dial.Timeout = 10 * time.Second
+		for _, ip := range ips {
+			ip = ip.Unmap()
+			if !(p.Local && ip.IsLoopback() && net.ParseIP(h) != nil) && (!ip.IsGlobalUnicast() || ip.IsPrivate() || netip.MustParsePrefix("100.64.0.0/10").Contains(ip) || netip.MustParsePrefix("64:ff9b::/96").Contains(ip)) {
+				continue
+			}
+			conn, e := dial.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+			if e == nil {
+				return conn, nil
+			}
+		}
+		return nil, denied
+	}}
+	return &http.Client{Transport: tr, Timeout: t, CheckRedirect: func(r *http.Request, via []*http.Request) error {
+		if len(via) > 4 {
+			return denied
+		}
+		u := *r.URL
+		u.RawQuery = ""
+		return p.Allow(u.String())
+	}}
+}
+func (p Policy) get(u string, header http.Header) (*http.Response, error) {
+	if p.Allow(u) != nil {
+		return nil, denied
+	}
+	r, e := http.NewRequest("GET", u, nil)
+	if e != nil {
+		return nil, denied
+	}
+	for k, v := range header {
+		r.Header[k] = v
+	}
+	resp, e := p.client().Do(r)
+	if e != nil {
+		return nil, errors.New("上游请求失败")
+	}
+	return resp, nil
+}
+func (p Policy) Read(u string) ([]byte, error) {
+	if p.Timeout == 0 {
+		p.Timeout = 45 * time.Second
+	}
+	r, e := p.get(u, nil)
+	if e != nil {
+		return nil, e
+	}
+	defer r.Body.Close()
+	if r.StatusCode != 200 {
+		return nil, errors.New("上游返回 " + http.StatusText(r.StatusCode))
+	}
+	b, e := io.ReadAll(io.LimitReader(r.Body, maxMeta+1))
+	if len(b) > maxMeta {
+		return nil, errors.New("元数据过大")
+	}
+	return b, e
+}

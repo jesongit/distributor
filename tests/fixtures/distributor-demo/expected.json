@@ -1,0 +1,36 @@
+[
+  {
+    "version": "r1",
+    "expect": [
+      {
+        "target": "catalog.json",
+        "source": "upstream/r1/catalog.json",
+        "bytes": 52,
+        "sha256": "22cf2ed8b41c006097f0eaf795bc855480401bbeaaef92d0b90d4e63706063ce"
+      },
+      {
+        "target": "star.svg",
+        "source": "upstream/r1/star.svg",
+        "bytes": 140,
+        "sha256": "13297cdba7124a66b5f7cfadf66aeb49e1debd42e790ef9f0ed9ff86f9c56095"
+      }
+    ]
+  },
+  {
+    "version": "r2",
+    "expect": [
+      {
+        "target": "catalog.json",
+        "source": "upstream/r2/catalog.json",
+        "bytes": 55,
+        "sha256": "0348843a31f07fc473e6af814492d9779a2d4226d3ea287ec7d6e6a7383bab7f"
+      },
+      {
+        "target": "star.svg",
+        "source": "upstream/r1/star.svg",
+        "bytes": 140,
+        "sha256": "13297cdba7124a66b5f7cfadf66aeb49e1debd42e790ef9f0ed9ff86f9c56095"
+      }
+    ]
+  }
+]

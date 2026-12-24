@@ -1,0 +1,8 @@
+id: r2
+name: 对象存储
+enabled: false
+type: s3
+target: archive
+priority: 3
+endpoints: {dual: https://r2.example.com}
+projects: [toolbox]

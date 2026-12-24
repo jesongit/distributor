@@ -1,0 +1,7 @@
+id: nas
+name: 家庭 NAS
+enabled: false
+type: agent
+priority: 2
+endpoints: {ipv6: https://nas.example.com}
+projects: [data]

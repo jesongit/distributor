@@ -1,0 +1,28 @@
+name: check
+on:
+  pull_request:
+  push:
+    branches-ignore: [dist]
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.ref != 'refs/heads/dist'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: {go-version-file: go.mod}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: 24}
+      - run: go vet ./... && go test -race ./... && go build -o out/distributor ./cmd/distributor
+      - run: out/distributor validate
+        env:
+          DIST_HOSTS: ${{ vars.DIST_HOSTS }}
+      - run: npm ci && npm run check && npm test && npm run build && npx wrangler pages functions build --outdir ../out/functions
+        working-directory: website
+      - run: npm run e2e
+        working-directory: website
+        env:
+          CHROME_PATH: /usr/bin/google-chrome

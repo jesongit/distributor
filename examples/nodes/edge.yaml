@@ -1,0 +1,7 @@
+id: edge
+name: 200 Mbps 主机
+enabled: false
+type: agent
+priority: 1
+endpoints: {ipv4: https://v4.example.com, ipv6: https://v6.example.com}
+projects: [toolbox, data, wiki]

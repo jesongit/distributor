@@ -1,0 +1,51 @@
+name: publish
+run-name: 分发 ${{ inputs.project }} ${{ inputs.action }} ${{ inputs.request_id }}
+on:
+  push:
+    branches: [main]
+    paths: ['registry/**', 'internal/**', 'cmd/**', 'schemas/**']
+  schedule:
+    - cron: "23 */3 * * *"
+  repository_dispatch:
+    types: [refresh]
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [check, dry-run, sync, republish, bootstrap]
+      project: {type: string}
+      request_id: {type: string}
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.DIST_PUBLIC_KEYS != '')
+    runs-on: ubuntu-latest
+    environment: publisher
+    permissions:
+      contents: write
+    concurrency:
+      group: distributor-writer
+      cancel-in-progress: false
+    outputs:
+      deploy: ${{ steps.release.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {ref: main}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: {go-version-file: go.mod}
+      - run: go build -o out/distributor ./cmd/distributor
+      - id: release
+        run: bash deploy/publish.sh
+        env:
+          ACTION: ${{ inputs.action }}
+          PROJECT: ${{ inputs.project }}
+          DIST_HOSTS: ${{ vars.DIST_HOSTS }}
+          DIST_PUBLIC_KEYS: ${{ vars.DIST_PUBLIC_KEYS }}
+          DIST_SIGN_SEED: ${{ secrets.DIST_SIGN_SEED }}
+          DIST_TARGETS: ${{ secrets.DIST_TARGETS }}
+  pages:
+    needs: publish
+    if: always() && needs.publish.outputs.deploy == 'yes'
+    uses: ./.github/workflows/pages.yml
+    secrets: inherit
