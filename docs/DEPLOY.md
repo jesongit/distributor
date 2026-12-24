@@ -34,7 +34,8 @@ health 访问 /healthz，仅表示进程能应答。IPv6-only 改用 `health --h
 
 本仓库的公开目录由 GitHub Pages 托管。仓库设置 Pages 选择 GitHub Actions，变量 `PUBLIC_PAGES_ENABLED` 设为 `true`。本站绑定 `cdn.pid.im` 并开启强制 HTTPS，变量 `PUBLIC_BASE` 设为 `/`。使用 GitHub 默认项目地址时留空，构建会自动使用仓库名作为路径。签名元数据来自 dist 分支的 api/v1，GitHub Raw 作为第二入口。[管理后台](https://cdn.pid.im/admin/)由浏览器直接调用 GitHub API。只使用 GitHub Pages 时可跳过 Cloudflare 相关配置。
 
-- 查看公开配置、预览、生成部署命令均无需令牌。第一次写入时使用弹窗中的[细粒度令牌](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)入口，选择 Only select repositories，仅勾选目标仓库。核对 Contents 为 Read and write。保存后自动启动发布。只有手动触发任务需要额外的 Actions 读写权限。
+- 查看公开配置、预览、生成部署命令均无需令牌。保存配置和手动提交任务共用同一份 GitHub 授权，分别需要当前仓库的 Contents 和 Actions 读写权限。已连接时直接提交，锁定时只需本地密码。首次在此浏览器编辑配置可用「连接 GitHub」添加已有的个人访问令牌。建议只授予所需仓库的必要权限。
+- 如本机没有保存授权，在「发布任务」选择项目和操作后点「到 GitHub 运行」。在 GitHub 的 Run workflow 表单选择 main，按页面提示填写 action 和 project，request_id 留空，核对后确认运行。此方式使用有仓库写权限的 GitHub 登录账号，仅运行已提交的配置。仓库 Secret `DIST_R2_TOKEN` 供发布工作流通知 R2，网页不读取该值。
 - 仅在可信设备、可信站点输入令牌。Contents 可写仓库内其他文件，前端的路径限制只约束本应用。同一 GitHub Pages 域名下的其他站点共享浏览器存储。请使用短期令牌并审核同源站点和代码变更。不要向他人提供令牌，也不要把它写入 YAML、命令、仓库变量或 URL。
 - 勾选「在本机加密保存」时请设独立的长密码，至少 10 个字符。浏览器使用 PBKDF2-SHA256 和 AES-GCM 保存密文。刷新、锁定或闲置 15 分钟后需重新解锁。共用设备请取消勾选并在使用后锁定。「系统检查 → 忘记令牌」只删除本机记录。过期、遗忘密码或泄露时在 GitHub 撤销或更新令牌，再重新连接。
 - 「保存并发布」校验配置后以当前 main 为父提交，一次写入涉及的配置文件。若 main 已更新，请保留草稿并刷新核对。提交成功后仍需查看发布任务和签名目录。「变更记录」仅恢复未被后续改动的配置，以新提交记录恢复。对新增条目执行停用，涉及合并、移动或删除时请在 GitHub 处理。

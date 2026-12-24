@@ -30,7 +30,7 @@ import Brand from "./Brand.vue"
 import Editor from "./Editor.vue"
 import { api, ApiError } from "./client"
 import TokenLogin from "./TokenLogin.vue"
-import {pages,actor,authorize,lock,forget,remembered,startSession} from "./pages-session"
+import {pages,actor,authorize,lock,forget,remembered,repository,startSession} from "./pages-session"
 import { base, catalog, date, short, endpoint, labels } from "./catalog"
 import { allProjects, projectIDs, read, serialize, type Config, type Kind, type Files } from "./config"
 const tabs = [
@@ -61,6 +61,8 @@ const tab = ref("overview"),
 const { index, nodes: publishedNodes, states, refresh, probe, testing, cancel, result, error } =
   catalog()
 const title = computed(() => tabs.find((t) => t[0] === tab.value)?.[1])
+const useGitHubWorkflow = computed(() => pages && !actor.value && !remembered.value)
+const publishWorkflow = `https://github.com/${repository}/actions/workflows/publish.yml`
 const r2Workflow = "https://github.com/jesongit/planet-data/actions/workflows/distributor-r2.yml"
 const delegatedR2 = (node: Config) =>
   state.value?.repo === "jesongit/distributor" &&
@@ -176,7 +178,7 @@ async function load() {
       state.value = s
     }),
   ])
-  if (!choice.value)
+  if (!projects.value.some((p) => p.enabled && p.id === choice.value))
     choice.value = projects.value.find((p) => p.enabled)?.id || ""
 }
 function edit(x?: Config, copy = false) {
@@ -598,7 +600,16 @@ onUnmounted(() => {
                     <option value="dry-run">试运行</option>
                     <option value="sync">请求同步</option>
                     <option value="republish">重新发布</option></select
-                  ><button
+                  >
+                  <a
+                    v-if="useGitHubWorkflow && choice"
+                    class="btn primary"
+                    :href="publishWorkflow"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >到 GitHub 运行 <ArrowUpRight /></a>
+                  <button
+                    v-else
                     class="primary"
                     :disabled="busy || !choice"
                     @click="submit"
@@ -606,6 +617,15 @@ onUnmounted(() => {
                     提交任务 <ArrowRight />
                   </button>
                 </div>
+                <p v-if="!choice">暂无启用的项目。</p>
+                <p v-else-if="useGitHubWorkflow">
+                  本机未保存授权，可直接用 GitHub 账号运行。打开 Run workflow，选择
+                  <strong>main</strong>，将 action 设为 <code>{{ action }}</code>，
+                  project 填 <code>{{ choice }}</code>，request_id 留空，再确认运行。
+                </p>
+                <p v-else-if="pages">
+                  {{ actor ? "将使用已连接的 GitHub 账号 " + actor + " 提交任务。" : "已保存 GitHub 授权，提交时只需输入本地密码。" }}
+                </p>
                 <p>
                   中心每 5 分钟检查一次 GitHub 正式版，任务可能排队。需要提前检查时请选择「检查并发布」。Agent 自主轮询。
                 </p>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, nextTick, computed } from "vue"
+import { ref, watch, nextTick } from "vue"
 import {
   checking,
   connect,
@@ -14,16 +14,6 @@ const dialog = ref<HTMLDialogElement>()
 const token = ref<HTMLInputElement>()
 const password = ref<HTMLInputElement>()
 const remember = ref(true)
-const createLink = computed(() => {
-  const query = new URLSearchParams({
-    name: "Distributor",
-    target_name: repository.split("/")[0],
-    expires_in: "30",
-    contents: "write",
-  })
-  if (promptFor.value === "提交任务") query.set("actions", "write")
-  return "https://github.com/settings/personal-access-tokens/new?" + query
-})
 function clear() {
   if (token.value) token.value.value = ""
   if (password.value) password.value.value = ""
@@ -57,25 +47,14 @@ function remove() {
         <p>{{ repository }} · main</p>
       </div>
       <template v-if="!remembered">
-        <div>
-          <a :href="createLink" target="_blank" rel="noopener noreferrer"
-            >在 GitHub 创建令牌 ↗</a
-          >
-          <p>
-            选择 Only select repositories，仅勾选 {{ repository }}。确认 Contents 为读写{{
-              promptFor === "提交任务"
-                ? "，Actions 为读写"
-                : "，手动运行任务才需 Actions 读写"
-            }}。
-          </p>
-        </div>
+        <p>连接已有的 GitHub 授权，保存配置和提交任务共用这一份令牌。请确认它有当前仓库的相应写入权限。</p>
         <label
-          >细粒度令牌<input
+          >已有 GitHub 令牌<input
             ref="token"
             type="password"
             required
             autocomplete="off"
-            placeholder="github_pat_…"
+            placeholder="粘贴已有令牌"
         /></label>
         <label class="remember"
           ><input v-model="remember" type="checkbox" />在本机加密保存</label
@@ -95,7 +74,7 @@ function remove() {
         <p>
           {{
             remembered
-              ? "刷新页面或闲置 15 分钟后自动锁定。"
+              ? "使用本机已保存的授权。刷新页面或闲置 15 分钟后自动锁定。"
               : "请使用独立密码，勿填 GitHub 密码。共用电脑请取消保存。"
           }}
         </p>
@@ -141,10 +120,6 @@ p {
   font-size: 14px;
   overflow-wrap: anywhere;
   color: var(--muted);
-}
-a {
-  color: var(--accent);
-  font-weight: 600;
 }
 label {
   margin: 0;

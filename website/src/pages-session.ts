@@ -104,9 +104,11 @@ export async function connect(token: string, password: string, remember: boolean
   const controller = (attempt = new AbortController())
   try {
     const saved = remembered.value ? read() : null
+    if (remembered.value && !saved)
+      throw new ApiError("无法读取本机授权，请取消后重新连接", 400)
     if (saved) token = await unseal(saved, password, scope())
-    if (!/^github_pat_[a-zA-Z0-9_]{30,240}$/.test(token))
-      throw new ApiError("请填写以 github_pat_ 开头的细粒度令牌", 400)
+    if (!/^(?:github_pat_[a-zA-Z0-9_]{30,240}|ghp_[a-zA-Z0-9]{36})$/.test(token))
+      throw new ApiError("请核对 GitHub 个人访问令牌是否完整", 400)
     if (!saved && remember && password.length < 10)
       throw new ApiError("本地密码至少需要 10 个字符", 400)
     const candidate = { token, controller }
