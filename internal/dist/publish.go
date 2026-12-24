@@ -129,7 +129,7 @@ func (p Publisher) Verify() (Index, error) {
 		}
 	}
 	for _, c := range idx.Projects {
-		if !idRE.MatchString(c.ID) || !c.Enabled {
+		if !idRE.MatchString(c.ID) || !c.Enabled || retention(c.Keep) < 0 {
 			return idx, corrupt
 		}
 		if c.Latest == nil {
@@ -181,7 +181,10 @@ func (p Publisher) Publish(reg Registry) (Index, error) {
 			continue
 		}
 		active[x.ID] = true
-		card := Card{Basic: x.Basic, Type: x.Source.Type}
+		if retention(x.Keep) < 0 {
+			return old, corrupt
+		}
+		card := Card{Basic: x.Basic, Type: x.Source.Type, Keep: new(retention(x.Keep))}
 		h, e := p.history(x.ID)
 		if e != nil && !os.IsNotExist(e) {
 			return old, e

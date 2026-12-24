@@ -44,6 +44,7 @@ type Status struct {
 type Agent struct {
 	Config
 	repository *repository
+	pruned     int64
 	// Domain changes are consumed only when the operator enabled HTTPS.
 	domains chan string
 	mu      sync.RWMutex
@@ -247,7 +248,45 @@ func (a *Agent) discover() (catalog, error) {
 	return found, nil
 }
 
+func (a *Agent) allowedProjects(nodes Nodes) []string {
+	if a.repository == nil && a.Private {
+		return a.Projects
+	}
+	var allowed []string
+	for _, n := range nodes.Nodes {
+		if n.ID == a.ID && n.Enabled && n.Type == "agent" {
+			for _, id := range n.Projects {
+				if a.repository != nil || slices.Contains(a.Projects, id) {
+					allowed = append(allowed, id)
+				}
+			}
+		}
+	}
+	return allowed
+}
+
+func (a *Agent) PreviewRetention() ([]string, error) {
+	release, err := lock(filepath.Join(a.Data, "snapshots.lock"))
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	cat, err := a.discover()
+	if err != nil {
+		return nil, err
+	}
+	list := []string{}
+	err = a.retire(cat.best, a.allowedProjects(cat.nodes), &list)
+	return list, err
+}
+
 func (a *Agent) Sync() error {
+	// Pruning inspects all projects sharing the content cache.
+	release, err := lock(filepath.Join(a.Data, "snapshots.lock"))
+	if err != nil {
+		return err
+	}
+	defer release()
 	found, e := a.discover()
 	if e != nil {
 		return e
@@ -258,31 +297,19 @@ func (a *Agent) Sync() error {
 			return e
 		}
 	}
-	allowed := a.Projects
 	if a.repository != nil {
 		if e := a.applyCatalog(found); e != nil {
 			return e
 		}
-		allowed = a.Projects
-	} else if !a.Private {
-		allowed = nil
-		for _, n := range nodes.Nodes {
-			if n.ID == a.ID && n.Enabled && n.Type == "agent" {
-				for _, id := range n.Projects {
-					if slices.Contains(a.Projects, id) {
-						allowed = append(allowed, id)
-					}
-				}
-			}
-		}
 	}
+	allowed := a.allowedProjects(nodes)
 	var errs []error
 	for _, c := range best.Projects {
 		if !slices.Contains(allowed, c.ID) || !c.Enabled || c.Latest == nil {
 			continue
 		}
 		r := *c.Latest
-		if r.Project != c.ID || r.Path != fmt.Sprintf("%s/r%d.json", Dir(c.ID, r.Version), r.Revision) {
+		if retention(c.Keep) < 0 || r.Project != c.ID || r.Path != fmt.Sprintf("%s/r%d.json", Dir(c.ID, r.Version), r.Revision) {
 			return corrupt
 		}
 		if a.Status().Projects[c.ID].Ref == r {
@@ -297,7 +324,7 @@ func (a *Agent) Sync() error {
 			if e != nil {
 				continue
 			}
-			if err = a.Install(r, b); err == nil {
+			if err = a.install(r, b); err == nil {
 				break
 			}
 		}
@@ -305,9 +332,25 @@ func (a *Agent) Sync() error {
 			errs = append(errs, fmt.Errorf("%s: %w", c.ID, err))
 		}
 	}
+	if a.pruned != best.Revision {
+		if err := a.prune(best, allowed); err != nil {
+			errs = append(errs, fmt.Errorf("清理历史版本: %w", err))
+		} else if len(errs) == 0 {
+			a.pruned = best.Revision
+		}
+	}
 	return errors.Join(errs...)
 }
 func (a *Agent) Install(r Ref, b []byte) error {
+	release, err := lock(filepath.Join(a.Data, "snapshots.lock"))
+	if err != nil {
+		return err
+	}
+	defer release()
+	a.pruned = 0
+	return a.install(r, b)
+}
+func (a *Agent) install(r Ref, b []byte) error {
 	var m Manifest
 	h, e := decode(b, a.Keys, &m, false)
 	if e != nil || h != r.Hash || m.Ref() != r || m.Check(a.policy()) != nil {

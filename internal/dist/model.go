@@ -49,7 +49,7 @@ type Project struct {
 	Source   Source `json:"source"`
 	Rules    []Rule `json:"rules,omitempty"`
 	Archived bool   `json:"archived,omitempty"`
-	Keep     int    `json:"keep,omitempty"`
+	Keep     *int   `json:"keep,omitempty"`
 }
 type Defaults struct {
 	Bandwidth   int `json:"bandwidth_mbps,omitempty"`
@@ -107,6 +107,7 @@ type Card struct {
 	Basic
 	Type   string `json:"type"`
 	Latest *Ref   `json:"latest,omitempty"`
+	Keep   *int   `json:"keep,omitempty"`
 }
 type Index struct {
 	ConfigHash string `json:"config_sha256"`

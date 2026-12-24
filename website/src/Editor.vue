@@ -38,6 +38,11 @@ const model = ref<Config>(
   bind = ref<string[]>([])
 const project = props.kind === "projects",
   source = computed(() => model.value.source)
+const modeFor = (x:Config) => x.keep === 0 ? "all" : (x.keep ?? 1) === 1 ? "latest" : "recent"
+const policy = ref(modeFor(model.value))
+function changePolicy() {
+  model.value.keep = policy.value==="all" ? 0 : policy.value==="latest" ? 1 : 3
+}
 const path = computed(
   () => "registry/" + props.kind + "/" + model.value.id + ".yaml",
 )
@@ -131,6 +136,7 @@ function imported() {
       throw Error("不能修改现有 ID")
     validate(props.kind, x, props.state.hosts, props.state.local)
     model.value = x
+    policy.value = modeFor(x)
     raw.value = ""
     bind.value = nodes.value
       .filter((n) => n.projects.includes(x.id))
@@ -168,6 +174,8 @@ async function save(confirm = false) {
   try {
     if (!props.existing && Object.hasOwn(props.state.files, path.value))
       throw Error("ID 已登记，请使用编辑入口")
+    if (project && policy.value==="recent" && (!Number.isSafeInteger(model.value.keep) || model.value.keep<2))
+      throw Error("请填写至少为 2 的整数")
     validate(props.kind, model.value, props.state.hosts, props.state.local)
     const changes: Files = { [path.value]: yaml.value }
     if (project)
@@ -300,12 +308,17 @@ async function save(confirm = false) {
           <label v-if="source.adapter || source.type === 'manifest'"
             >上游公钥<input v-model="source.public_key"
           /></label>
-          <label
-            >保留版本建议<input
-              type="number"
-              min="0"
-              v-model.number="model.keep"
-          /></label>
+          <label>版本保留策略
+            <select v-model="policy" @change="changePolicy">
+              <option value="latest">仅保留最新版（默认）</option>
+              <option value="recent">保留最近 N 个版本</option>
+              <option value="all">永久保留</option>
+            </select>
+          </label>
+          <label v-if="policy==='recent'">保留数量（含最新版）
+            <input type="number" min="2" step="1" v-model.number="model.keep" />
+          </label>
+          <p>官网只展示最新版。节点同步成功后会清理超出保留数量的旧版本。增加数量不会自动下载历史版本。</p>
           <template v-if="!source.adapter"
             ><h3>附件筛选与映射</h3>
             <div v-for="(r, i) in model.rules" :key="i" class="rule">

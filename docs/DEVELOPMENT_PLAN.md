@@ -27,3 +27,5 @@
 上线补充记录见 [Posase 节点](../deploy/posase/) 和[验收记录](ACCEPTANCE.md)。GitHub Actions 负责上游签名校验、目录签名和公开站点发布，私钥只存于 publisher 环境。
 
 如需继续开发，先检查当前工作树和 [验收记录](ACCEPTANCE.md)，不要覆盖已有快照、真实凭据或未提交修改。
+
+v0.2.0 已将项目保留策略接入签名目录、Agent 和 S3 推送。官网只显示最新版并提供 GitHub Releases 备用入口。已执行 go test -race ./...、本地测试桶、双栈容器重建、网站测试和浏览器端到端测试。真实 R2 桶及用户服务器升级未验证。

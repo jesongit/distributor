@@ -163,6 +163,13 @@ func run(cmd string) error {
 			return a.Run(ctx)
 		}
 		if cmd == "sync" {
+			if *dry {
+				paths, err := a.PreviewRetention()
+				if err == nil {
+					show(map[string]any{"retire": paths})
+				}
+				return err
+			}
 			e = a.Sync()
 		}
 		show(a.Status())

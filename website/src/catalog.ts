@@ -144,3 +144,17 @@ export const labels: Record<string, string> = {
   open: "待合并",
   closed: "已关闭",
 }
+
+// A ZIP member does not share the size or digest of its source archive.
+export function releaseAsset(file:Config):string|undefined{
+  if(file.archive || !Array.isArray(file.sources))return
+  return file.sources.find((value:unknown)=>{
+    if(typeof value!=="string" || !/^https:\/\/github\.com\/[a-zA-Z0-9-]+\/[\w.-]+\/releases\/download\/[^/?#\\\s]+\/[^/?#\\\s]+$/.test(value))return false
+    try{
+      return value.split("/").slice(3).every(part=>{
+        const decoded=decodeURIComponent(part)
+        return decoded!=="." && decoded!==".." && !/[\\/\x00-\x1f]/.test(decoded)
+      })
+    }catch{return false}
+  })
+}

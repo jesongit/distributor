@@ -45,13 +45,59 @@ const submit = () => page.locator("dialog button[type=submit]").click()
 const field = page.getByLabel("显示名称")
 const pass = page.getByPlaceholder("至少 10 个字符")
 const storage = () => page.evaluate(() => JSON.stringify(localStorage))
+let publicTest = false
+const latest = {
+  project: "demo",
+  version: "v2",
+  revision: 2,
+  sha256: "a".repeat(64),
+  path: "projects/demo/v2/r2.json",
+}
+const asset = "https://github.com/demo/example/releases/download/v2/data.zip"
 await page.route("**/*", async (route) => {
   const req = route.request(),
     url = new URL(req.url()),
     path = url.pathname
   const json = (json: unknown, status = 200) =>
     route.fulfill({ json, status, headers: { "access-control-allow-origin": site } })
+  if (url.origin === "https://mirror.invalid")
+    return json({ id: "test-server", projects: { demo: latest } })
   if (url.origin === site && path.startsWith(prefix)) {
+    if (path === prefix) return route.fulfill({ path: join(dir, "index.html") })
+    if (publicTest && path.startsWith(prefix + "api/v1/")) {
+      const meta = (v: unknown) =>
+        json({ payload: Buffer.from(JSON.stringify(v)).toString("base64") })
+      if (path.endsWith("/projects.json"))
+        return meta({ revision: 2, projects: [{ id: "demo", name: "Demo", latest }] })
+      if (path.endsWith("/nodes.json"))
+        return meta({
+          revision: 2,
+          nodes: [
+            {
+              id: "test-server",
+              name: "Mirror",
+              enabled: true,
+              endpoints: { dual: "https://mirror.invalid" },
+              projects: ["demo"],
+            },
+          ],
+        })
+      if (path.endsWith(latest.path))
+        return meta({
+          ...latest,
+          files: [
+            { path: "data.zip", sources: [asset], size: 4, sha256: latest.sha256 },
+            {
+              path: "image.png",
+              archive: { member: "image.png" },
+              sources: [asset],
+              size: 2,
+              sha256: latest.sha256,
+            },
+          ],
+        })
+      throw Error("Unexpected catalog read " + path)
+    }
     if (path.endsWith("/registry.json"))
       return json({
         base,
@@ -198,6 +244,26 @@ try {
   offline = true
   await page.reload()
   await see("正在显示缓存")
+  publicTest = true
+  await page.goto(site + prefix)
+  await click("版本与文件")
+  await see("最新版 · v2")
+  await see("GitHub 备用下载")
+  const links = page.locator("section.panel a")
+  assert.deepEqual(
+    await links.evaluateAll((list) => list.map((x) => x.getAttribute("href"))),
+    [asset],
+  )
+  await click("检查绑定节点")
+  await page.locator("section.panel a[href^='https://mirror.invalid/']").first().waitFor()
+  assert.deepEqual(
+    await links.evaluateAll((list) => list.map((x) => x.getAttribute("href"))),
+    [
+      "https://mirror.invalid/projects/demo/v2/data.zip",
+      asset,
+      "https://mirror.invalid/projects/demo/v2/image.png",
+    ],
+  )
   assert.deepEqual(errors, [])
   console.log("Pages browser tests passed")
 } catch (e) {

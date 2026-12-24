@@ -10,6 +10,12 @@
 
 保存会直接提交到 main，自动触发发布。在「发布任务」查看结果，在「变更记录」预览恢复。已发布的节点可以直接复制部署命令。详细权限和注意事项见[发布环境](docs/DEPLOY.md#发布环境)。
 
+## 下载和保留版本
+
+[公开目录](https://jesongit.github.io/distributor/)只展示最新版。打开「版本与文件」后，点击「检查绑定节点」。页面优先列出已就绪的节点，GitHub Releases 原始附件提供备用直链。解压生成的单个文件只能通过节点获取。
+
+[项目管理](https://jesongit.github.io/distributor/admin/#projects)可设置「仅保留最新版」「保留最近 N 个版本」或「永久保留」。默认只保留最新版。Agent v0.2.0 起，成功切换后自动清理过期版本，保留仍被引用的压缩包和文件。失败时继续服务上一份可用快照。已停用的项目不主动清理。详情见[升级与保留策略](docs/QUICKSTART.md#升级与保留策略)。
+
 ## 部署 Agent
 
 推荐使用[部署命令生成器](https://jesongit.github.io/distributor/#deploy)。选择已发布的 Agent 和访问方式，一键复制命令到服务器。只需 Docker，不用下载 YAML。其他仓库的接入方式和本机限制见[仓库模式](docs/QUICKSTART.md#仓库模式)。

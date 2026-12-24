@@ -167,6 +167,76 @@ func (p Publisher) pushNode(idx Index, n Node, t Target) error {
 			if e = b.meta("status.json", JSON(status)); e != nil {
 				return e
 			}
+			if e = p.pruneBucket(b, c, m); e != nil {
+				return e
+			}
+		}
+	}
+	return nil
+}
+
+// Use only manifests signed by this publisher and present on this target.
+// Never infer ownership from a key prefix. Remove each manifest last so a
+// failed deletion can be retried by sync without losing the inventory.
+func (p Publisher) pruneBucket(b bucket, c Card, current Manifest) error {
+	keep := retention(c.Keep)
+	if keep == 0 || current.Revision <= int64(keep) {
+		return nil
+	}
+	if c.Latest == nil || current.Ref() != *c.Latest {
+		return corrupt
+	}
+	h, err := p.history(c.ID)
+	if err != nil {
+		return err
+	}
+	group := []Manifest{current}
+	seen := map[string]bool{current.Version: true}
+	for _, r := range h.Versions {
+		if seen[r.Version] {
+			continue
+		}
+		seen[r.Version] = true
+		obj, err := b.read(Dir(c.ID, r.Version) + "/manifest.json")
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		raw, err := io.ReadAll(io.LimitReader(obj, maxMeta))
+		obj.Close()
+		if err != nil {
+			return err
+		}
+		var m Manifest
+		digest, err := decode(raw, p.Keys, &m, false)
+		if err != nil || m.Version != r.Version || m.Project != c.ID || m.Check(p.Policy) != nil || digest != m.Ref().Hash ||
+			m.Revision >= current.Revision || m.Revision > int64(len(h.Versions)) || h.Versions[m.Revision-1] != m.Ref() {
+			return corrupt
+		}
+		group = append(group, m)
+	}
+	old, err := expired(group, *c.Latest, keep)
+	if err != nil {
+		return err
+	}
+	for _, m := range old {
+		base := b.t.Prefix + Dir(c.ID, m.Version) + "/"
+		drop := func(path string) error {
+			_, err := b.c.DeleteObject(b.ctx, &s3.DeleteObjectInput{Bucket: &b.t.Bucket, Key: aws.String(base + path)})
+			if err != nil {
+				return errors.New("旧版本清理失败，请检查对象删除权限并重试同步")
+			}
+			return nil
+		}
+		for _, f := range m.Files {
+			if err := drop(f.Path); err != nil {
+				return err
+			}
+		}
+		if err := drop("manifest.json"); err != nil {
+			return err
 		}
 	}
 	return nil

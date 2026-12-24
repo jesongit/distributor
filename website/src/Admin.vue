@@ -190,7 +190,7 @@ function edit(x?: Config, copy = false) {
           enabled: true,
           source: { type: "github-release", repo: "" },
           rules: [],
-          keep: 3,
+          keep: 1,
         }
       : {
           id: "",

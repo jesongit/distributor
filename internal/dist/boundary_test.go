@@ -77,7 +77,7 @@ func TestRevisionsAndReplay(t *testing.T) {
 		t.Fatal("接受落后镜像")
 	}
 	must(t, atomic(filepath.Join(p.Root, "projects.json"), original))
-	r.Projects[0].Keep = 20
+	r.Projects[0].Keep = new(20)
 	i, e := p.Publish(r)
 	must(t, e)
 	if i.Revision != 4 || i.Projects[0].Latest.Revision != 3 {

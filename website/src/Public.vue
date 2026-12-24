@@ -16,7 +16,7 @@ import {
 } from "lucide-vue-next"
 import Deployment from "./Deployment.vue"
 import Brand from "./Brand.vue"
-import { base, catalog, metadata, size, endpoint, route, labels } from "./catalog"
+import { base, catalog, metadata, releaseAsset, size, endpoint, route, labels } from "./catalog"
 import type { Config } from "./config"
 defineProps<{ repo: string }>()
 const staticOnly = import.meta.env.PUBLIC_STATIC_ONLY === "true"
@@ -37,7 +37,8 @@ const section = ref("projects"),
   family = ref(""),
   project = ref(""),
   current = ref<Config>(),
-  history = ref<Config[]>([]),
+  fileFilter = ref(""),
+  fileCount = ref(50),
   manifest = ref<Config>(),
   target = ref<Config>(),
   message = ref(""),
@@ -74,38 +75,30 @@ async function head(url:string, file:Config){
  checks.value[url]=res.status===404?"缺少文件":!res.ok?"HTTP "+res.status:res.headers.get("content-length")===String(file.size)?"长度一致":"长度不符或未知"
  }catch{checks.value[url]="无法读取，请检查网络或跨域权限"}finally{busy.value=false}
 }
+const files=computed<Config[]>(()=> (manifest.value?.files || []).map((f:Config)=>({...f,github:releaseAsset(f)}))
+  .sort((a:Config,b:Config)=>Number(!!b.github)-Number(!!a.github)))
+const matching=computed(()=>files.value.filter(f=>f.path.toLowerCase().includes(fileFilter.value.trim().toLowerCase())))
 let requestId=0
 async function open(p: Config) {
-  target.value=undefined
   const turn=++requestId
-  current.value = p
-  history.value = []
-  manifest.value = undefined
-  family.value = ""
-  project.value = ""
-  if (!p.latest) return
+  current.value=p
+  target.value=p.latest
+  manifest.value=undefined
+  fileFilter.value=""
+  fileCount.value=50
+  message.value=family.value=project.value=""
+  checks.value={}
+  busy.value=!!p.latest
+  if(!p.latest)return
   try {
-    const h=await metadata("projects/" + p.id + "/versions.json")
-    if(turn!==requestId)return
-    history.value=h.versions.reverse()
-    await version(p.latest)
-  } catch {
-    message.value = "版本目录不可读"
-  }
-}
-async function version(r: Config) {
-  const turn=++requestId
-  target.value = r
-  manifest.value = undefined
-  busy.value = true
-  message.value = ""
-  try {
-    const data=await metadata(r.path)
+    const data=await metadata(p.latest.path)
+    if(data.project!==p.id || data.version!==p.latest.version || data.revision!==p.latest.revision)
+      throw Error("版本不匹配")
     if(turn===requestId)manifest.value=data
   } catch {
-    message.value = "无法读取清单"
+    if(turn===requestId)message.value = "无法读取清单"
   } finally {
-    busy.value = false
+    if(turn===requestId)busy.value = false
   }
 }
 function link(url: string, file: string) {
@@ -162,8 +155,8 @@ onMounted(() => {
     <section class="hero" v-if="!current && section === 'projects'">
       <div>
         <span class="overline">DISTRIBUTOR　 /　资源目录</span>
-        <h1>公开资源，按版本获取</h1>
-        <p>查阅发布历史，核对文件摘要，选择已就绪的镜像节点。</p>
+        <h1>下载最新资源</h1>
+        <p>优先选择已就绪的节点，原始附件也可从 GitHub 下载。</p>
         <div class="actions">
           <a
             class="btn primary"
@@ -246,25 +239,8 @@ onMounted(() => {
       <h1>{{ current.name }}</h1>
       <p>{{ current.description }}</p>
       <div class="actions">
-        <label
-          >历史版本
-          <select
-            :value="target?.revision"
-            @change="
-              version(
-                history.find(
-                  (r) =>
-                    r.revision ===
-                    Number(($event.target as HTMLSelectElement).value),
-                )!,
-              )
-            "
-          >
-            <option v-for="r in history" :key="r.revision" :value="r.revision">
-              {{ r.version }} · r{{ r.revision }}
-            </option>
-          </select></label
-        >
+        <span class="badge" v-if="target">最新版 · {{ target.version }}</span>
+        <span v-else>待发布</span>
         <button @click="testing ? cancel() : probe(bound.map((v) => v.u))">
           <Activity />{{ testing ? "取消" : "检查绑定节点" }}
         </button>
@@ -273,14 +249,18 @@ onMounted(() => {
         {{ v.n.name }} · {{ labels[v.k] }} · {{ v.u }}　{{
           result(v.n, v.u, current.id, target)
         }}
-        · 实际 {{ states[v.u]?.projects?.[current.id]?.version || "未知" }}
+
       </p>
       <p v-if="!ready.length">
-        尚无已确认的下载入口。请检查节点，或核对节点 /status.json 的清单摘要。
+        请先检查绑定节点，已就绪的节点会优先显示。带有 GitHub 备用链接的原始附件可直接下载。
       </p>
       <p v-if="busy">读取文件中…</p>
       <p role="status">{{ message }}</p>
-      <section class="panel" v-for="f in manifest?.files" :key="f.path">
+      <div class="actions tools" v-if="files.length>50">
+        <label class="search"><Search /><input v-model="fileFilter" @input="fileCount=50" placeholder="搜索文件路径" /></label>
+        <span>{{matching.length}} 个文件</span>
+      </div>
+      <section class="panel" v-for="f in matching.slice(0,fileCount)" :key="f.path">
         <strong>{{ f.path }}</strong> · {{ size(f.size) }} ·
         {{ f.group || "文件" }}
         <p class="mono">SHA-256　{{ f.sha256 }}</p>
@@ -289,7 +269,12 @@ onMounted(() => {
             ><Download /> {{ v.n.name }} · {{ labels[v.k] }}</a
           ><button @click="copy(link(v.u, f.path))"><Copy />复制直链</button></template><button :disabled="busy" @click="head(link(v.u,f.path),f)">检测文件</button><small>{{checks[link(v.u,f.path)]}}</small>
         </div>
+        <div class="actions" v-if="f.github">
+          <a :href="f.github" target="_blank" rel="noopener noreferrer">GitHub 备用下载 <ArrowUpRight /></a>
+          <button class="plain" @click="copy(f.github)"><Copy />复制备用直链</button>
+        </div>
       </section>
+      <button v-if="matching.length>fileCount" @click="fileCount+=50">显示更多文件</button>
     </div>
     <section v-else-if="section==='deploy' && staticOnly" style="max-width:760px;margin:32px auto">
       <h1>部署已登记的节点</h1>
@@ -380,7 +365,7 @@ onMounted(() => {
           {{
             index.projects.find((p: Config) => p.id === id)?.latest?.version ||
             "—"
-          }}　实际 {{ states[v.u]?.projects?.[id]?.version || "未知" }} ·
+          }} ·
           {{
             result(
               v.n,
