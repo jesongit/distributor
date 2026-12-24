@@ -1,0 +1,3 @@
+cdn.posase.net, cdn4.posase.net, cdn6.posase.net {
+	reverse_proxy agent:8080
+}

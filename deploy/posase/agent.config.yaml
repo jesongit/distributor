@@ -1,0 +1,24 @@
+# 本节点通过宿主机或 Compose 内的 Caddy 对外提供双栈 HTTPS。
+id: main-server
+roots:
+  - https://raw.githubusercontent.com/jesongit/distributor/dist
+  - https://jesongit.github.io/distributor
+keys: ["1F/dBB/QXKyfeOp6SrMnNMTTJ6qXBg2L6SdBTkp8OmQ="]
+hosts:
+  - raw.githubusercontent.com
+  - jesongit.github.io
+  - github.com
+  - release-assets.githubusercontent.com
+  - objects.githubusercontent.com
+  - api.github.com
+projects: [toolbox, data]
+private: false
+data: /data
+listen4: "0.0.0.0:8080"
+listen6: ""
+cors: https://jesongit.github.io
+interval_seconds: 300
+max_bytes: 107374182400
+concurrency: 8
+request_bps: 50000000
+total_bps: 150000000

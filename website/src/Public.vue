@@ -15,9 +15,10 @@ import {
   CheckCircle2,
 } from "lucide-vue-next"
 import Brand from "./Brand.vue"
-import { catalog, metadata, size, endpoint, route, labels } from "./catalog"
+import { base, catalog, metadata, size, endpoint, route, labels } from "./catalog"
 import type { Config } from "./config"
 defineProps<{ repo: string }>()
+const staticOnly = import.meta.env.PUBLIC_STATIC_ONLY === "true"
 const {
   index,
   nodes,
@@ -142,9 +143,10 @@ onMounted(refresh)
           项目</button
         ><button :class="{ active: section === 'nodes' }" @click="tab('nodes')">
           节点</button
-        ><a href="/docs/"><BookOpen />文档</a>
+        ><a :href="base + 'docs/'"><BookOpen />文档</a>
       </nav>
-      <a href="/admin/" class="btn">管理后台 <ArrowUpRight /></a>
+      <a v-if="staticOnly" :href="'https://github.com/' + repo + '/actions'" class="btn">发布记录 <ArrowUpRight /></a>
+      <a v-else href="/admin/" class="btn">管理后台 <ArrowUpRight /></a>
     </div>
   </header>
   <main class="wrap public">
@@ -158,8 +160,9 @@ onMounted(refresh)
             class="btn primary"
             :href="'https://github.com/' + repo + '/pkgs/container/distributor'"
             ><Download />下载 Agent</a
-          ><a class="btn" href="/docs/#部署节点">部署节点 <ArrowUpRight /></a
-          ><a class="plain" href="/admin/#projects">注册项目 <ArrowRight /></a>
+          ><a class="btn" :href="base + 'docs/#部署节点'">部署节点 <ArrowUpRight /></a
+          ><a v-if="staticOnly" class="plain" :href="'https://github.com/' + repo + '/tree/main/registry'">项目配置 <ArrowRight /></a>
+          <a v-else class="plain" href="/admin/#projects">注册项目 <ArrowRight /></a>
         </div>
       </div>
       <svg class="graph" viewBox="0 0 360 200" fill="none" aria-hidden="true">
@@ -372,7 +375,7 @@ onMounted(refresh)
     <footer>
       Distributor　 /　静态目录
       {{ index.revision ? "r" + index.revision : "未发布" }}
-      <a href="/docs/api/">API 参考 <ArrowUpRight /></a>
+      <a :href="base + 'docs/api/'">API 参考 <ArrowUpRight /></a>
     </footer>
   </main>
 </template>

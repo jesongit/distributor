@@ -1,7 +1,8 @@
 import { ref } from "vue"
 import type { Config } from "./config"
+export const base = (import.meta.env?.BASE_URL || "/").replace(/\/?$/, "/")
 export async function metadata(path: string) {
-  const r = await fetch("/api/v1/" + path, { cache: "no-cache" })
+  const r = await fetch(base + "api/v1/" + path, { cache: "no-cache" })
   if (!r.ok) throw Error("目录暂不可读 · HTTP " + r.status)
   const env = await r.json()
   return JSON.parse(

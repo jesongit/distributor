@@ -1,0 +1,10 @@
+id: main-server
+name: Posase 下载站
+enabled: true
+type: agent
+priority: 1
+endpoints:
+  dual: https://cdn.posase.net
+  ipv4: https://cdn4.posase.net
+  ipv6: https://cdn6.posase.net
+projects: [toolbox, data]

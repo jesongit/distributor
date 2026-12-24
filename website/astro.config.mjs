@@ -2,6 +2,7 @@ import { defineConfig } from "astro/config"
 import vue from "@astrojs/vue"
 import starlight from "@astrojs/starlight"
 export default defineConfig({
+  base: process.env.PUBLIC_BASE || "/",
   integrations: [
     vue(),
     starlight({

@@ -47,5 +47,9 @@ jobs:
   pages:
     needs: publish
     if: always() && needs.publish.outputs.deploy == 'yes'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     uses: ./.github/workflows/pages.yml
     secrets: inherit

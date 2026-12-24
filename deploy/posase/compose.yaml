@@ -1,0 +1,43 @@
+name: distributor-posase
+services:
+  agent:
+    image: posase/distributor:v0.1.0@sha256:099a02cd3181f8926aed8c2abc93a1c1cca8baf4abb13b1177c0df2cda433035
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 25s
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    volumes:
+      - ./agent.config.yaml:/config/agent.yaml:ro
+      - snapshots:/data
+    ports:
+      - "127.0.0.1:${DIST_PORT:-8080}:8080"
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+  caddy:
+    profiles: [https]
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on: [agent]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy_config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+volumes:
+  snapshots: {}
+  certificates: {}
+  caddy_config: {}
