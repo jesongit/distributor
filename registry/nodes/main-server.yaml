@@ -8,3 +8,9 @@ endpoints:
   ipv4: https://cdn4.posase.net
   ipv6: https://cdn6.posase.net
 projects: [toolbox, data]
+defaults:
+  bandwidth_mbps: 150
+  request_mbps: 50
+  storage_gib: 100
+  concurrency: 8
+  interval_seconds: 300

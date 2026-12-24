@@ -72,14 +72,17 @@ func (a *Agent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(204)
 		return
 	}
+	a.mu.RLock()
+	slots, limit, perRequest := a.slots, a.limit, a.PerRequest
+	a.mu.RUnlock()
 	select {
-	case a.slots <- struct{}{}:
-		defer func() { <-a.slots }()
+	case slots <- struct{}{}:
+		defer func() { <-slots }()
 	default:
 		w.WriteHeader(429)
 		return
 	}
-	out := paced{w, r.Context(), a.limit, limiter(a.PerRequest)}
+	out := paced{w, r.Context(), limit, limiter(perRequest)}
 	serve := func(b []byte) {
 		h.Set("ETag", fmt.Sprintf("%q", Sum(b)))
 		http.ServeContent(out, r, key, time.Time{}, bytes.NewReader(b))

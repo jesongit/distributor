@@ -32,7 +32,9 @@ fi
 unset DIST_SIGN_SEED
 if [[ -z "$remote" && "$rc" != 0 ]]; then exit "$rc"; fi
 out/distributor verify-dist --out out/snapshot/api/v1
-git -C out/snapshot add -- api/v1
+# Public trust anchor for first contact. No signing material is exported.
+printf '%s\n' "$DIST_PUBLIC_KEYS" > out/snapshot/publisher.pub
+git -C out/snapshot add -- api/v1 publisher.pub
 if ! git -C out/snapshot diff --cached --quiet; then
   git -C out/snapshot -c user.name=publisher -c user.email=publisher@example.com commit -m 'Update verified catalog'
   git push origin "$(git -C out/snapshot rev-parse HEAD):refs/heads/dist"

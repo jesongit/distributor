@@ -43,11 +43,14 @@ type Status struct {
 }
 type Agent struct {
 	Config
-	mu     sync.RWMutex
-	status Status
-	paths  map[string]string
-	limit  *rate.Limiter
-	slots  chan struct{}
+	repository *repository
+	// Domain changes are consumed only when the operator enabled HTTPS.
+	domains chan string
+	mu      sync.RWMutex
+	status  Status
+	paths   map[string]string
+	limit   *rate.Limiter
+	slots   chan struct{}
 }
 
 func ReadConfig(file string) (Config, error) {
@@ -198,19 +201,24 @@ func (a *Agent) recover() error {
 		return nil
 	})
 }
-func (a *Agent) Sync() error {
+
+type catalog struct {
+	best             Index
+	nodes            Nodes
+	raw, signedNodes []byte
+	origin           string
+}
+
+func (a *Agent) discover() (catalog, error) {
+	var found catalog
 	var best Index
-	var raw []byte
-	var nodes Nodes
-	var origin string
 	file := filepath.Join(a.Data, "index.json")
 	if b, e := os.ReadFile(file); e == nil {
 		if _, e = decode(b, a.Keys, &best, false); e != nil {
-			return e
+			return found, e
 		}
-		raw = b
 	} else if !os.IsNotExist(e) {
-		return e
+		return found, e
 	}
 	for _, root := range a.Roots {
 		base := strings.TrimRight(root, "/") + "/api/v1/"
@@ -231,18 +239,32 @@ func (a *Agent) Sync() error {
 			continue
 		}
 		best = idx
-		nodes = ns
-		origin = base
-		raw = b
+		found = catalog{idx, ns, b, nb, base}
 	}
-	if origin == "" {
-		return errors.New("没有可信且足够新的目录")
+	if found.origin == "" {
+		return found, errors.New("没有可信且足够新的目录")
 	}
-	if e := a.pin(file, raw, best); e != nil {
+	return found, nil
+}
+
+func (a *Agent) Sync() error {
+	found, e := a.discover()
+	if e != nil {
 		return e
 	}
+	best, nodes, origin := found.best, found.nodes, found.origin
+	if a.repository == nil {
+		if e := a.pin(found); e != nil {
+			return e
+		}
+	}
 	allowed := a.Projects
-	if !a.Private {
+	if a.repository != nil {
+		if e := a.applyCatalog(found); e != nil {
+			return e
+		}
+		allowed = a.Projects
+	} else if !a.Private {
 		allowed = nil
 		for _, n := range nodes.Nodes {
 			if n.ID == a.ID && n.Enabled && n.Type == "agent" {
@@ -360,7 +382,8 @@ func (a *Agent) Install(r Ref, b []byte) error {
 	a.record(m, ready)
 	return atomic(a.public("status.json"), JSON(a.Status()))
 }
-func (a *Agent) pin(file string, raw []byte, next Index) error {
+func (a *Agent) pin(cat catalog) error {
+	file, next := filepath.Join(a.Data, "index.json"), cat.best
 	unlock, e := lock(file + ".lock")
 	if e != nil {
 		return e
@@ -374,5 +397,10 @@ func (a *Agent) pin(file string, raw []byte, next Index) error {
 	} else if !os.IsNotExist(e) {
 		return e
 	}
-	return atomic(file, raw)
+	if r := a.repository; r != nil {
+		if e := atomic(r.file, JSON(binding{r.options.Repo, a.ID, a.Keys[0], cat.raw, cat.signedNodes})); e != nil {
+			return e
+		}
+	}
+	return atomic(file, cat.raw)
 }

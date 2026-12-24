@@ -75,6 +75,17 @@
       "uniqueItems": true,
       "maxItems": 50000
     },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bandwidth_mbps": { "type": "integer", "minimum": 1, "maximum": 100000 },
+        "request_mbps": { "type": "integer", "minimum": 1, "maximum": 100000 },
+        "storage_gib": { "type": "integer", "minimum": 1, "maximum": 1048576 },
+        "concurrency": { "type": "integer", "minimum": 1, "maximum": 128 },
+        "interval_seconds": { "type": "integer", "minimum": 10, "maximum": 86400 }
+      }
+    },
     "priority": {
       "type": "integer",
       "minimum": 0,
@@ -91,6 +102,9 @@
       "maxLength": 256,
       "pattern": "^[a-z][a-z0-9-]{0,47}$"
     }
+  },
+  "dependencies": {
+    "defaults": { "properties": { "type": { "const": "agent" } } }
   },
   "if": {
     "properties": {

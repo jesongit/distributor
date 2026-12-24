@@ -51,8 +51,16 @@ type Project struct {
 	Archived bool   `json:"archived,omitempty"`
 	Keep     int    `json:"keep,omitempty"`
 }
+type Defaults struct {
+	Bandwidth   int `json:"bandwidth_mbps,omitempty"`
+	Request     int `json:"request_mbps,omitempty"`
+	Storage     int `json:"storage_gib,omitempty"`
+	Concurrency int `json:"concurrency,omitempty"`
+	Interval    int `json:"interval_seconds,omitempty"`
+}
 type Node struct {
 	Basic
+	Defaults  *Defaults         `json:"defaults,omitempty"`
 	Type      string            `json:"type"`
 	Projects  []string          `json:"projects"`
 	Endpoints map[string]string `json:"endpoints"`
