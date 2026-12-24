@@ -65,6 +65,13 @@ Docker Hub 和 GHCR 的 repo 镜像索引为 `sha256:0c19e81930f875136447af20baa
 
 后台浏览器测试覆盖端口与并发覆盖、HTTP 直连、剪贴板读取校验、登记节点时编辑默认值并创建和合并配置 PR。另有拒绝非法输入、未登记节点、错误公钥、回退和伪造缓存的测试。
 
+## v0.3.1 现场验收（2026-12-24）
+
+- Docker Hub 与 GHCR 的 `v0.3.1`、`latest`、`repo` 均指向 `sha256:4ac19ed6b9f1c9b5263f4796cb35ffb758a574609b806fbbfcf696073ebcff58`，已核对 linux/amd64 和 linux/arm64 清单。生产节点使用通用镜像，沿用 Nginx 终止 TLS。
+- GitHub Actions 已发布两个同步包。生产节点通过 inbox 导入，验证签名、摘要和解压成员后上线。容器内 `/distributor verify` 通过，当前项目为 `data-8` 和 `v1.1.8`。另用空卷实测，资料整包通过加速站下载，工具箱遇到 HTTP 429，直连也未完成。常驻节点会在下一轮跳过已就绪项目，重试其余项目。
+- 外网分别经 `cdn.posase.net` 和 `cdn4.posase.net` 的 IPv4 地址完整下载 data.zip、toolbox.exe 和抽样 WebP，SHA-256 与签名清单一致。data.zip 的字节范围请求返回 206，官网跨域检查和 HEAD 检测通过。浏览器显示可用节点优先、GitHub 原始附件备用。
+- 服务器本机经 `cdn6.posase.net` 和双栈域名的 IPv6 地址下载两个附件，TLS 和摘要检查通过。外部 IPv6 连接超时，测试期间服务器网卡上的 IPv6 接收计数没有增加。公网 IPv6 入站仍需复测。
+
 ## 仍需现场验证
 
-尚未部署到用户服务器。需实测公网分流、双栈防火墙、证书、带宽与断网重启。GitHub Pages 提供公开目录，未启用 Cloudflare 管理后台、生产 Access、PAT 或 R2。未在原生 ARM 主机、物理断电或写满场景下验证，wiki 仍待提供转换包。
+待验证公网 IPv6 入站、生产带宽上限与实际断网重启。GitHub Pages 提供公开目录，未启用 Cloudflare 管理后台、生产 Access、PAT 或 R2。未在原生 ARM 主机、物理断电或写满场景下验证，wiki 仍待提供转换包。
