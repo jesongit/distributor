@@ -1,20 +1,54 @@
 ---
 title: 静态 API
+description: 查询项目、节点、版本清单与文件的路径、响应格式和校验规则。
 ---
-迁移工具箱、资料或图片的下载接口，请先看[项目下载接入指南](../integration/)，其中包括真实地址、签名验证和可运行示例。
 
-访问站点 /api/v1/projects.json 和 /api/v1/nodes.json，按需读取 nodes/ipv4.json、nodes/ipv6.json。各响应均按签名信封包装。按 projects/{id}/versions.json 中的 path 取得不可变版本清单。latest.json 描述发布目标。
+读取公开资源无需登录。首次接入可按[项目下载接入指南](../integration/)运行示例。下表中的 `{id}` 是项目 ID，`{dir}` 是从 `latest.path` 去掉最后一个文件名后得到的完整相对目录。
 
-节点路径相对于 nodes.json 中登记的完整入口地址。先请求 `status.json`，确认节点 ID、项目、版本、修订号和清单摘要与中心一致，再下载 `projects/{id}/{版本目录}/{path}`。资源允许 HEAD 和 Range，静态入口每次重验。405 表示方法未允许，404 表示路径不存在，416 表示区间无效，429 请降低并发。
+## 中心接口
 
-中心为 `https://cdn.pid.im/api/v1/`。R2 根地址是 `https://r2.pid.im`，自建节点是 `https://cdn.posase.net`。两端都支持 `json/` 和 `images-thumb/`、`images-standard/`、`images-hd/`。`xdata` 仅为 R2 节点 ID，旧域名 `xdata.pid.im` 的历史资料已停止更新。
+本站中心地址为 `https://cdn.pid.im/api/v1/`。下列路径均相对于中心地址，返回包含 `key_id`、`payload`、`signature` 的签名信封。表中字段指验签后解析的 payload。
 
-```sh
-curl https://dist.example.com/api/v1/projects.json
-curl https://v4.example.com/status.json
-curl -r 0-31 https://v4.example.com/projects/demo/r2/catalog.json
-curl -fsS https://r2.pid.im/status.json
-curl -fsS https://r2.pid.im/projects/data/latest.json
-```
+| GET 路径 | 内容 |
+| --- | --- |
+| [projects.json](https://cdn.pid.im/api/v1/projects.json) | 项目列表、各项目的 `latest`、目录修订号和 `nodes_sha256` |
+| [nodes.json](https://cdn.pid.im/api/v1/nodes.json) | 节点 ID、启用状态、优先级、绑定项目与入口地址 |
+| `nodes/ipv4.json`、`nodes/ipv6.json` | 指定地址族的独立入口 |
+| `projects/{id}/latest.json` | 中心发布的最新版本引用 |
+| `projects/{id}/versions.json` | 历史版本引用，节点可能已按保留策略清理文件 |
+| `latest.path` 指定的路径 | 固定修订的版本清单，包含文件路径、大小、摘要和来源 |
 
-浏览器主动检测需要节点允许官网跨域访问。无法检测时可从命令行核验，完整示例参见仓库 docs/PROTOCOL.md。
+## 节点接口
+
+节点入口取自 `nodes.json` 的 `endpoints`。拼接路径时保留入口已有的子目录。所有节点使用相同的资源路径。
+
+| GET 路径 | 响应 |
+| --- | --- |
+| `status.json` | 普通 JSON，包含节点 ID 与各项目的就绪版本 |
+| `projects/{id}/latest.json` | 普通 JSON，当前节点已就绪的版本引用 |
+| `{dir}/manifest.json` | 已签名的版本清单 |
+| `{dir}/{file.path}` | 文件原始字节，按路径段进行 URL 编码 |
+
+中心的 `latest` 表示发布目标，节点的 `latest` 表示实际可用版本。两者的项目、版本、修订号、清单摘要和路径应全部匹配。节点状态不能替代签名验证。
+
+## 文件字段
+
+| 字段 | 含义 |
+| --- | --- |
+| `path` | 版本目录内的相对路径，可含子目录 |
+| `size`、`sha256` | 最终文件的字节数和 SHA-256 |
+| `sources[]` | 上游来源，使用前按客户端策略检查主机和重定向 |
+| `archive` | 可选。存在时，来源是 ZIP，`member` 指定成员，`size` 和 `sha256` 描述压缩包 |
+
+## 请求与错误处理
+
+文件可使用 HEAD 查询响应头，使用 Range 请求部分内容。浏览器跨站读取需节点允许相应来源。
+
+| HTTP 状态 | 处理方式 |
+| --- | --- |
+| 200 | 完整响应。续传时收到 200 应从头写入 |
+| 206 | 核对 `Content-Range` 后写入对应区间 |
+| 404 | 检查路径、版本是否仍可用，或换用同修订的就绪节点 |
+| 405 | 改用支持的请求方法 |
+| 416 | 区间无效，核对文件长度和本地偏移 |
+| 429 | 降低并发，按 `Retry-After` 延迟重试 |

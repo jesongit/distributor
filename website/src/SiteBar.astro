@@ -4,14 +4,12 @@ import "./site.css"
 const { docs = false } = Astro.props
 const home = import.meta.env.BASE_URL.replace(/\/?$/, "/")
 const repo = import.meta.env.PUBLIC_REPO || "jesongit/distributor"
-const deploy = import.meta.env.PUBLIC_STATIC_ONLY === "true" ? "#deploy" : "docs/#部署节点"
 ---
 <div class:list={["sitebar", { "docbar": docs }]}>
   <a class="site-logo" href={home}><img width="34" height="34" src={home+"distributor.svg"} alt="" />Distributor</a>
   <nav aria-label="主导航" class="site-tabs">
-    <a href={home+"#projects"} data-route="projects" aria-current={!docs ? "page" : undefined}>项目目录</a>
-    <a href={home+"#nodes"} data-route="nodes">镜像节点</a>
-    <a href={home+deploy} data-route="deploy">节点部署</a>
+    <a href={home+"#projects"} data-route="projects" aria-current={!docs ? "page" : undefined}>项目下载</a>
+    <a href={home+"#nodes"} data-route="nodes">分发节点</a>
     <a href={home+"docs/"} aria-current={docs ? "page" : undefined}>文档</a>
   </nav>
   <div class="site-tools">
@@ -48,7 +46,7 @@ const deploy = import.meta.env.PUBLIC_STATIC_ONLY === "true" ? "#deploy" : "docs
   window.addEventListener('pageshow',restore)
   if (!document.querySelector('.docbar')) {
     const activeTab = () => {
-      const current = ['#nodes','#deploy'].includes(location.hash) ? location.hash.slice(1) : 'projects'
+      const current = location.hash === '#nodes' ? 'nodes' : 'projects'
       for (const a of document.querySelectorAll<HTMLAnchorElement>('.site-tabs a[data-route]')) {
         if (a.dataset.route === current) a.setAttribute('aria-current','page')
         else a.removeAttribute('aria-current')

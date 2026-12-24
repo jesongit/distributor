@@ -70,6 +70,7 @@ jobs:
           fi
           mkdir -p website/dist/api
           cp -R out/snapshot/api/v1 website/dist/api/
+          (cd website && npx tsx scripts/downloads.ts dist)
           test -z "$(find website/dist -type f -size +25M -print -quit)"
         env:
           DIST_PUBLIC_KEYS: ${{ vars.DIST_PUBLIC_KEYS }}

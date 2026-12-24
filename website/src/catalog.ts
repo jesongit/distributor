@@ -47,7 +47,7 @@ export function catalog() {
     const v = s.projects?.[id]
     if (!v) return "待同步"
     if (v.revision < ref.revision) return "版本落后"
-    if (v.revision === ref.revision && v.sha256 === ref.sha256 && v.version===ref.version && v.project===id) return "已就绪"
+    if (v.revision === ref.revision && v.sha256 === ref.sha256 && v.version===ref.version && v.project===id && v.path===ref.path) return "已就绪"
     return "版本不符"
   }
   async function probe(urls: string[]) {

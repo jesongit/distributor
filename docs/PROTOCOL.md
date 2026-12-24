@@ -1,6 +1,6 @@
 # v1 协议和授权
 
-客户端改造步骤见[项目下载接入指南](../website/src/content/docs/docs/integration.md)，可用[联调示例](../examples/check-download.mjs)对照实际下载结果。
+客户端接入步骤见[项目下载接入指南](../website/src/content/docs/docs/integration.md)，可用[联调示例](../examples/download.mjs)对照实际下载结果。
 
 Publisher 读取 main 上的严格 YAML（schemas/*.v1.json），只信任运维在环境设置的主机和桶。文件按相对路径排序，NFC，大小写折叠后不能重复。原始版本另存，安全短标签直接作目录，其余使用 ~ 加 SHA-256。公开目录为 /api/v1，下文省略前缀。projects.json、nodes.json 和 nodes/{ipv4,ipv6}.json 按登记内容与目标变化递增 revision。projects/{id}/latest.json 和 versions.json 引用 {version}/r{revision}.json，不可变清单另有 manifest.json 新修订别名。只改变源地址也需更新修订。业务版本不能退回已被替代的旧版本。
 
@@ -10,7 +10,7 @@ Publisher 读取 main 上的严格 YAML（schemas/*.v1.json），只信任运维
 
 | 主体 | 权限 |
 | --- | --- |
-| 访客 | GET /api/v1、节点就绪内容，手动测试 |
+| 访客 | GET /api/v1、节点就绪内容，浏览器自动检测节点状态，可手动检测文件 |
 | Access 管理员 | 读取配置和任务，校验、提 PR、触发固定任务 |
 | 合并管理员 | 另需最新提交受审、检查通过和仓库允许合并 |
 | 发布任务 | 读授权来源、签名、写 dist 和预置目标 |
@@ -22,18 +22,9 @@ projects.json 中的项目可含 keep。缺省值为 1，0 表示保留全部已
 
 ## 静态读接口
 
-节点表中的路径相对于 `nodes.json` 对应的 `endpoints` 地址。拼接时保留地址中的目录前缀，去掉末尾斜杠后再追加路径。例如 Agent 的入口是 `https://cdn.posase.net`，R2 的入口是 `https://r2.pid.im`。两者使用同一套相对路径。
+节点表中的路径相对于 `nodes.json` 对应的 `endpoints` 地址。拼接时保留地址中的目录前缀，去掉末尾斜杠后再追加路径。所有节点都使用同一套相对路径，资源目录取自中心的 `latest.path`。使用 URL 构造器时可写成 `new URL("status.json", endpoint.replace(/\/+$/, "") + "/")`。第二个参数必须以斜杠结尾，第一个参数不要以斜杠开头，否则会丢失目录前缀。
 
-| v1 节点接口 | R2 示例 |
-| --- | --- |
-| 节点状态 | [status.json](https://r2.pid.im/status.json) |
-| 本节点已就绪版本 | [projects/data/latest.json](https://r2.pid.im/projects/data/latest.json) |
-| 已签名的版本清单 | [projects/data/data-8/manifest.json](https://r2.pid.im/projects/data/data-8/manifest.json) |
-| 版本文件 | [projects/data/data-8/data.zip](https://r2.pid.im/projects/data/data-8/data.zip) |
-
-示例中的版本会随保留策略过期，客户端应根据中心目标及节点就绪版本生成文件地址。使用 URL 构造器时可写成 `new URL("status.json", endpoint.replace(/\/+$/, "") + "/")`。第二个参数必须以斜杠结尾，第一个参数不要以斜杠开头，否则会丢失目录前缀。
-
-旧域名 `xdata.pid.im` 下的 `/planet-data.json`、`/releases/`、`/images/` 是已停止更新的旧客户端接口，保留历史对象。新客户端从 [中心签名目录](https://cdn.pid.im/api/v1/projects.json) 获取版本，从同一目录的 `nodes.json` 读取节点。三档图片与逐项 JSON 见[接入指南](https://cdn.pid.im/docs/integration/)。`/healthz` 和 `/probe.bin` 由 Agent 提供，R2 静态节点使用就绪状态和实际文件检查。可用 `node deploy/xdata/verify.mjs` 复核线上 R2 节点，需要 Node.js 和 curl。
+客户端从[中心签名目录](https://cdn.pid.im/api/v1/projects.json)获取版本，从同一目录的 `nodes.json` 读取节点。Agent 另提供 `/healthz` 和 `/probe.bin`。静态存储节点可通过就绪状态和实际文件检查。
 
 完整的本机样例见 [responses.json](evidence/responses.json)，每项含请求地址、状态、原始 JSON 及可读的已解码载荷。采样使用临时身份，重启后签名和时间会改变。公开元数据按 HTTPS 信任站点展示，Agent 独立验签。示例中的业务版本 r2 首次登记，平台 revision 因而是 1。
 

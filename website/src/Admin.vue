@@ -2,6 +2,7 @@
 import { computed, ref, onMounted, onUnmounted } from "vue"
 import {
   LayoutDashboard,
+  Terminal,
   Package,
   Server,
   Grid2x2,
@@ -37,6 +38,7 @@ const tabs = [
   ["overview", "概览", LayoutDashboard],
   ["projects", "项目管理", Package],
   ["nodes", "节点管理", Server],
+  ["deploy", "节点部署", Terminal],
   ["matrix", "分发矩阵", Grid2x2],
   ["jobs", "发布任务", Workflow],
   ["changes", "变更记录", GitPullRequest],
@@ -76,6 +78,9 @@ const projects = computed(() => entries("projects")),
   nodes = computed(() => entries("nodes")),
   runs = computed<Config[]>(() => state.value?.runs || []),
   prs = computed<Config[]>(() => state.value?.prs || [])
+const agents = computed(() => publishedNodes.value.filter(n => n.enabled && n.type === "agent"))
+const selectedAgent = ref("")
+const chosen = computed(() => agents.value.find(n => n.id === selectedAgent.value) || agents.value[0])
 const deployed = computed(() => publishedNodes.value.find(n=>n.type==="agent" && n.enabled && n.id===drawer.value?.id))
 const isProject = computed(() => tab.value === "projects")
 const rows = computed(() =>
@@ -396,6 +401,21 @@ onUnmounted(() => {
               </button>
             </div>
             <p class="warn" v-if="error">{{ error }} · 无法确认最新发布</p>
+            <section v-if="tab === 'deploy' && !error" class="panel">
+              <h3>部署已登记的节点</h3>
+              <template v-if="chosen">
+                <label>已发布的 Agent
+                  <select :value="chosen.id" @change="selectedAgent = ($event.target as HTMLSelectElement).value">
+                    <option v-for="n in agents" :value="n.id" :key="n.id">{{ n.name }} · {{ n.id }}</option>
+                  </select>
+                </label>
+                <Deployment :key="chosen.id" :node="chosen" :repo="state.repo" :local="state.local" />
+                <a :href="'https://github.com/' + state.repo + '/blob/main/registry/nodes/' + chosen.id + '.yaml'">
+                  查看节点配置 <ArrowUpRight />
+                </a>
+              </template>
+              <p v-else>暂无已发布的 Agent。请先在节点管理中登记并发布节点。</p>
+            </section>
             <template v-if="tab === 'overview'">
               <div class="metrics">
                 <button v-for="m in metrics" @click="go(m.to)">

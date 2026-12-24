@@ -117,7 +117,7 @@ try {
   await page.goto(url)
   await text("星图资料")
   await shot("home")
-  await click("版本与文件")
+  await page.locator(".all-files").first().click()
   await text("最新版 · r2")
   assert.equal(await page.getByText("历史版本").count(),0)
   await click("检查绑定节点")

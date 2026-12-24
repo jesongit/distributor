@@ -2,7 +2,7 @@
 
 ## 仓库模式
 
-只需 Docker。管理员在「节点管理」添加 Agent 和项目绑定，合并并等待签名发布。在节点列表点击「部署命令」，或打开[只读生成器](https://cdn.pid.im/#deploy)。选择节点和访问方式，复制 docker run 到服务器。部署命令不会创建节点。注册控制的是同步配置，节点 ID 是公开标识，不能用作身份凭据。
+只需 Docker。管理员在「节点管理」添加 Agent 和项目绑定，合并并等待签名发布。在节点列表点击「部署命令」，或打开[后台节点部署](https://cdn.pid.im/admin/#deploy)。选择节点和访问方式，复制 docker run 到服务器。部署命令不会创建节点。注册控制的是同步配置，节点 ID 是公开标识，不能用作身份凭据。
 
 ```sh
 docker run -d --name distributor-main-server --restart unless-stopped -v distributor-main-server-data:/data -p 8080:8080 -e DIST_REPO=jesongit/distributor -e DIST_NODE=main-server posase/distributor:repo
@@ -13,13 +13,13 @@ docker run -d --name distributor-main-server --restart unless-stopped -v distrib
 - **自动 HTTPS** 将端口参数换为 `-p 80:80 -p 443:443 -e DIST_HTTPS=true`，先确保所有登记入口均为已解析的 HTTPS 域名。Caddy 仅在此模式启动，证书随数据卷保存。签名域名变化时会重启 Caddy。
 - 直连不改变目录登记的地址。要让目录列出 IP，请先在发布仓库的 DIST_HOSTS 和管理后台的 HOSTS 中批准公网 IP（IPv6 按压缩小写形式，不写方括号和端口），编辑 Agent 对应 ipv4、ipv6 入口并发布。使用带协议和端口的完整地址，IPv6 地址用方括号包裹。单个 IP 不能填入 dual。内网、回环、链路本地地址不允许公开登记。上游仍需 HTTPS 和主机授权。
 
-### 信任和迁移
+### 仓库信任与数据卷
 
 将 DIST_REPO 换为公开 GitHub 分发仓库的 owner/repo，DIST_NODE 填已发布的 Agent ID。仓库需有 dist 分支的 api/v1 签名目录和 publisher.pub，发布脚本会自动写入。CLI 也接受 `agent --repo owner/repo --node ID --data DIR`。默认只访问该仓库的 GitHub Raw、Pages 和 GitHub 附件相关主机。额外 HTTPS 下载主机需在服务器上用 DIST_EXTRA_HOSTS 逐一批准，多个主机以逗号隔开。
 
 推荐使用生成器带出的 DIST_PUBLIC_KEY，并通过独立渠道核对。未显式指定时首次通过 HTTPS 信任该仓库的 publisher.pub，验证目录后固定签名公钥。之后不自动接受更换密钥或更换节点。卷内 repository.json 用于离线恢复。签名有效才会应用新设置，已同步文件在上游故障或节点停用时仍可读取。
 
-首次安装自动拉取镜像。已有旧版时先备份并停止旧容器，确保同一卷只有一个写入者。迁移 Posase Compose 时将生成命令的卷名替换为原卷 `distributor-posase_snapshots`，旧独立 Caddy 的证书卷另行保留。后续资源同步无需重拉镜像。可用 `docker logs distributor-main-server` 和 `docker exec distributor-main-server /distributor verify` 排查。
+首次安装自动拉取镜像。重建容器前请备份配置和数据卷，停止原容器并复用原卷，确保同一卷只有一个写入者。后续资源同步无需重拉镜像。可用 `docker logs distributor-main-server` 和 `docker exec distributor-main-server /distributor verify` 排查。
 
 ### 本地配置优先级
 
