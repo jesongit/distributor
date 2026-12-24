@@ -221,8 +221,43 @@ func (a *Agent) fetchBundle(ref Ref, u string) ([]byte, error) {
 	return a.unpack(ref, f.Name())
 }
 
+func bundleName(r Ref) string { return r.Project + "-" + r.Hash + ".zip" }
+
+// An operator may pre-position exactly the same Release asset when an
+// upstream is unavailable. Never import anything outside the active ref.
+func (a *Agent) importBundle(r Ref) (bool, error) {
+	if !idRE.MatchString(r.Project) || len(r.Hash) != 64 || strings.Trim(r.Hash, "0123456789abcdef") != "" {
+		return false, corrupt
+	}
+	dir := filepath.Join(a.Data, "inbox")
+	st, err := os.Lstat(dir)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil || !st.IsDir() {
+		return false, denied
+	}
+	path := filepath.Join(dir, bundleName(r))
+	file, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil || !file.Mode().IsRegular() || file.Size() > maxBundle {
+		return false, denied
+	}
+	raw, err := a.unpack(r, path)
+	if err != nil {
+		return false, err
+	}
+	if err = a.install(r, raw); err != nil {
+		return false, err
+	}
+	fmt.Fprintf(os.Stderr, "%s %s 本地整包验证和同步完成\n", r.Project, r.Version)
+	return true, nil
+}
+
 func (a *Agent) fromBundle(r Ref) error {
-	u := "https://github.com/" + a.BundleRepo + "/releases/download/" + bundleTag + "/" + r.Project + "-" + r.Hash + ".zip"
+	u := "https://github.com/" + a.BundleRepo + "/releases/download/" + bundleTag + "/" + bundleName(r)
 	var last error
 	for _, route := range a.policy().routes(u) {
 		raw, err := a.fetchBundle(r, route)
@@ -246,6 +281,11 @@ func (a *Agent) fromBundle(r Ref) error {
 // First install needs only the bundle. Subsequent updates reuse local
 // content first. No path bypasses the existing verified activation step.
 func (a *Agent) syncProject(r Ref, origin string) error {
+	if ok, err := a.importBundle(r); ok {
+		return nil
+	} else if err != nil {
+		fmt.Fprintf(os.Stderr, "%s 本地整包不可用: %v，继续在线同步\n", r.Project, err)
+	}
 	cold := a.Status().Projects[r.Project].Revision == 0
 	if cold && a.BundleRepo != "" {
 		if err := a.fromBundle(r); err == nil {

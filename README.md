@@ -26,6 +26,10 @@
 docker run -d --name distributor-main-server --restart unless-stopped -v distributor-main-server-data:/data -p 8080:8080 -e DIST_REPO=jesongit/distributor -e DIST_NODE=main-server posase/distributor:repo
 ```
 
+### 整包和 GitHub 加速
+
+从 v0.3.1 开始，仓库模式首次安装优先下载 [Distributor 同步包](https://github.com/jesongit/distributor/releases/tag/dist-bundles-v1)，之后优先复用已有文件。增量同步失败时自动尝试整包。可在部署页面勾选 GitHub 加速，或在镜像名前加 `-e DIST_GITHUB_PROXY=https://gh.pid.im`。加速服务只能看到公开下载请求。签名密钥不交给加速服务。
+
 ## 原有 Posase 与手动配置
 
 Posase 的 main-server 已有[预配置镜像](deploy/posase/)。DNS 已解析且 TCP 80、443 空闲时，执行以下命令即可同时启动 Agent 和 Caddy。

@@ -51,6 +51,7 @@ export function command(
   pub: string,
   overrides: Config = {},
   direct = false,
+  accelerate = false,
 ) {
   if (
     !/^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9._-]{1,100}$/.test(
@@ -94,6 +95,7 @@ export function command(
   ]
   if (pub) args.push("-e DIST_PUBLIC_KEY=" + pub)
   if (https) args.push("-e DIST_HTTPS=true")
+  if (accelerate) args.push("-e DIST_GITHUB_PROXY=https://gh.pid.im")
   for (const f of settings) {
     const v = overrides[f.key]
     if (v === undefined || v === "") continue

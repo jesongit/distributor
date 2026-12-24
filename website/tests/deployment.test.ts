@@ -20,6 +20,9 @@ test("部署命令仅接受受限的公开参数", () => {
   assert.ok(local.includes("DIST_PUBLIC_KEY=" + pub))
   assert.ok(local.includes("DIST_REPO=owner/test -e DIST_NODE=edge"))
   assert.ok(!local.includes("DIST_HTTPS"))
+  assert.ok(!local.includes("DIST_GITHUB_PROXY"))
+  const accelerated = command(repo, node, false, 8081, pub, {}, false, true)
+  assert.ok(accelerated.includes("-e DIST_GITHUB_PROXY=https://gh.pid.im "))
   const tls = command(repo, node, true, 0, pub, { bandwidth_mbps: 120 })
   assert.match(tls, /-p 80:80 -p 443:443/)
   assert.match(

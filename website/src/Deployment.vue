@@ -14,6 +14,7 @@ const mode = ref(directAddress ? "direct" : "proxy"),
   port = ref(registeredPort),
   message = ref("")
 const overrides = ref<Config>({})
+const accelerate = ref(false)
 const keys = (import.meta.env.PUBLIC_DIST_KEYS || "").trim().split(/\s+/)
 const pub = keys.length === 1 ? keys[0] : ""
 const result = computed(() => {
@@ -27,6 +28,7 @@ const result = computed(() => {
         pub,
         overrides.value,
         mode.value === "direct",
+        accelerate.value,
       ),
     }
   } catch (e) {
@@ -77,6 +79,8 @@ watch(result, () => {
       </template>
       <p v-else>宿主机反代转发至 http://127.0.0.1:{{ port }}</p>
     </template>
+    <label><input type="checkbox" v-model="accelerate" /> 通过 gh.pid.im 加速 GitHub 下载</label>
+    <p v-if="accelerate">第三方服务可见公开下载地址。节点校验签名和文件摘要，加速失败时会尝试直连。</p>
     <details>
       <summary>本机覆盖参数（选填）</summary>
       <p>

@@ -1,5 +1,6 @@
 # 本节点通过宿主机或 Compose 内的 Caddy 对外提供双栈 HTTPS。
 id: main-server
+bundle_repo: jesongit/distributor
 roots:
   - https://raw.githubusercontent.com/jesongit/distributor/dist
   - https://jesongit.github.io/distributor

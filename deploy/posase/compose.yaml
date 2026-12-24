@@ -1,7 +1,8 @@
 name: distributor-posase
 services:
   agent:
-    image: posase/distributor:v0.1.0@sha256:099a02cd3181f8926aed8c2abc93a1c1cca8baf4abb13b1177c0df2cda433035
+    image: posase/distributor:v0.3.1@sha256:4ac19ed6b9f1c9b5263f4796cb35ffb758a574609b806fbbfcf696073ebcff58
+    command: ["agent", "--config", "/config/agent.yaml"]
     restart: unless-stopped
     user: "10001:10001"
     read_only: true

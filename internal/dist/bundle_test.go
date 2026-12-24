@@ -10,6 +10,7 @@ import (
 	"slices"
 	atom "sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestBundleVerifiedOfflineActivation(t *testing.T) {
@@ -40,6 +41,16 @@ func TestBundleVerifiedOfflineActivation(t *testing.T) {
 	raw, err := a.fetchBundle(ref, url+"/mirror.zip")
 	must(t, err)
 	must(t, a.Install(ref, raw))
+	staged := a.Config
+	staged.Data = t.TempDir()
+	staged.Projects = []string{"demo"}
+	local, err := New(staged)
+	must(t, err)
+	bytesOnDisk, err := os.ReadFile(dest)
+	must(t, err)
+	must(t, atomic(filepath.Join(local.Data, "inbox", bundleName(ref)), bytesOnDisk))
+	must(t, local.Sync())
+	assertFile(t, local, "/projects/demo/v1/media/assets/poster", 200, "hello")
 	assertFile(t, a, "/projects/demo/v1/media/assets/poster", 200, "hello")
 	if requests.Load() != count {
 		t.Fatal("unnecessary fetch after bundle import")
@@ -90,6 +101,11 @@ func TestGitHubRoutes(t *testing.T) {
 		if !slices.Equal(p.routes(s), []string{s}) {
 			t.Fatal("unexpected proxy route", s)
 		}
+	}
+	p.cooldown = new(atom.Int64)
+	p.cooldown.Store(time.Now().Add(time.Minute).Unix())
+	if len(p.routes("https://github.com/owner/repo/releases/download/v2/file.zip")) != 1 {
+		t.Fatal("ignored Retry-After")
 	}
 	for _, raw := range []string{"http://example.org", "https://x:y@host.example", "https://127.0.0.1", "https://proxy.example/?query", "https://example.org/path", "https://a.local"} {
 		if validProxy(raw) {

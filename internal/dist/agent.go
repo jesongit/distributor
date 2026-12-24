@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	atom "sync/atomic"
 	"time"
 )
 
@@ -44,6 +45,7 @@ type Status struct {
 	Projects map[string]Ready `json:"projects"`
 }
 type Agent struct {
+	proxyCooldown atom.Int64
 	Config
 	repository *repository
 	pruned     int64
@@ -70,7 +72,7 @@ func ReadConfig(file string) (Config, error) {
 	return c, nil
 }
 func (a *Agent) policy() Policy {
-	return Policy{Hosts: a.Hosts, Local: a.Local, GitHubProxy: a.GitHubProxy}
+	return Policy{Hosts: a.Hosts, Local: a.Local, GitHubProxy: a.GitHubProxy, cooldown: &a.proxyCooldown}
 }
 func New(c Config) (*Agent, error) {
 	c.GitHubProxy = strings.TrimSuffix(c.GitHubProxy, "/")

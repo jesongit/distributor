@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	atom "sync/atomic"
 	"time"
 )
 
@@ -18,6 +19,7 @@ const maxFile int64 = 16 << 30
 const maxMeta = 32 << 20
 
 type Policy struct {
+	cooldown    *atom.Int64
 	GitHubProxy string
 	Hosts       []string
 	Local       bool
@@ -85,6 +87,9 @@ func validProxy(raw string) bool {
 // Only public asset and Raw downloads may use a local operator's prefix.
 // Initial key discovery and authenticated API requests never use it.
 func (p Policy) routes(raw string) []string {
+	if p.cooldown != nil && p.cooldown.Load() > time.Now().Unix() {
+		return []string{raw}
+	}
 	if p.GitHubProxy != "" && validProxy(p.GitHubProxy) && p.Allow(raw) == nil && (strings.HasPrefix(raw, "https://raw.githubusercontent.com/") || strings.HasPrefix(raw, "https://github.com/") && strings.Contains(raw, "/releases/download/")) {
 		return []string{p.GitHubProxy + "/" + raw, raw}
 	}
@@ -111,6 +116,17 @@ func (p Policy) get(u string, header http.Header) (*http.Response, error) {
 	resp, e := p.client().Do(r)
 	if e != nil {
 		return nil, errors.New("上游请求失败")
+	}
+	if resp.StatusCode == http.StatusTooManyRequests && p.cooldown != nil && p.GitHubProxy != "" && strings.HasPrefix(u, p.GitHubProxy+"/") {
+		now := time.Now()
+		until := now.Add(time.Minute)
+		v := resp.Header.Get("Retry-After")
+		if n, err := strconv.ParseUint(v, 10, 32); err == nil {
+			until = now.Add(time.Duration(n) * time.Second)
+		} else if stamp, err := http.ParseTime(v); err == nil && stamp.After(now) {
+			until = stamp
+		}
+		p.cooldown.Store(until.Unix() + 1)
 	}
 	return resp, nil
 }
