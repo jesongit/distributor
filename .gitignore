@@ -1,4 +1,6 @@
 /.local/
+/.wrangler/
+__pycache__/
 /out/
 *.exe
 *.key

@@ -57,11 +57,12 @@ func lock(file string) (func(), error) {
 
 type Publisher struct {
 	Policy
-	Root      string
-	Keys      []string
-	Private   ed25519.PrivateKey
-	Init, Dry bool
-	Only      string
+	Root        string
+	Keys        []string
+	Private     ed25519.PrivateKey
+	Init, Dry   bool
+	Only        string
+	SkipCurrent bool
 }
 
 func (p Publisher) read(name string, v any) error {

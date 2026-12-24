@@ -44,6 +44,7 @@ jobs:
           DIST_PUBLIC_KEYS: ${{ vars.DIST_PUBLIC_KEYS }}
           DIST_SIGN_SEED: ${{ secrets.DIST_SIGN_SEED }}
           DIST_TARGETS: ${{ secrets.DIST_TARGETS }}
+          DIST_DELEGATED_NODES: ${{ vars.DIST_DELEGATED_NODES }}
       - name: Publish verified snapshot bundles
         if: success() && inputs.action != 'dry-run'
         run: bash deploy/bundles.sh

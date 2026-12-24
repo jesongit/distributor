@@ -5,15 +5,19 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/smithy-go"
-	"io"
-	"os"
-	"path/filepath"
-	"strings"
-	"time"
 )
 
 type Target struct{ Endpoint, Bucket, Prefix, Region, Access, Secret string }
@@ -44,7 +48,11 @@ func (b bucket) put(name string, r io.ReadSeeker, h string, immutable bool) erro
 	if immutable {
 		input.IfNoneMatch = aws.String("*")
 		input.CacheControl = aws.String("public,max-age=31536000,immutable")
-		input.ContentType = aws.String("application/octet-stream")
+		kind := map[string]string{".json": "application/json", ".webp": "image/webp", ".zip": "application/zip"}[filepath.Ext(name)]
+		if kind == "" {
+			kind = "application/octet-stream"
+		}
+		input.ContentType = aws.String(kind)
 		old, e := b.read(name)
 		if e == nil {
 			defer old.Close()
@@ -75,20 +83,88 @@ func (b bucket) put(name string, r io.ReadSeeker, h string, immutable bool) erro
 func (b bucket) meta(path string, data []byte) error {
 	return b.put(path, bytes.NewReader(data), Sum(data), false)
 }
+
+// Bound open files and requests. Publish the manifest only after all workers
+// have read back and verified the immutable objects.
+func (b bucket) upload(dir, base string, files []File) error {
+	ctx, cancel := context.WithCancelCause(b.ctx)
+	defer cancel(nil)
+	b.ctx = ctx
+	queue := make(chan File)
+	var workers sync.WaitGroup
+	for range min(12, len(files)) {
+		workers.Go(func() {
+			for item := range queue {
+				f, err := os.Open(filepath.Join(dir, item.Path))
+				if err == nil {
+					err = b.put(base+item.Path, f, item.Hash, true)
+					f.Close()
+				}
+				if err != nil {
+					cancel(fmt.Errorf("上传 %s: %w", item.Path, err))
+					return
+				}
+			}
+		})
+	}
+send:
+	for _, item := range files {
+		select {
+		case <-ctx.Done():
+			break send
+		case queue <- item:
+		}
+	}
+	close(queue)
+	workers.Wait()
+	return context.Cause(ctx)
+}
 func (p Publisher) Push(reg Registry) error {
+	return p.push(reg, "")
+}
+
+// PushSigned is for a separate runner with a single target credential.
+// It follows the published bindings, never an unsigned checkout of main.
+func (p Publisher) PushSigned(id string) error {
+	if !idRE.MatchString(id) {
+		return denied
+	}
+	return p.push(Registry{}, id)
+}
+
+func (p Publisher) push(reg Registry, id string) error {
 	idx, e := p.Verify()
 	if e != nil {
 		return e
 	}
+	if id != "" {
+		var ns Nodes
+		if p.read("nodes.json", &ns) != nil || Sum(JSON(ns)) != idx.NodesHash || ns.Family != "all" {
+			return corrupt
+		}
+		for _, n := range ns.Nodes {
+			if n.ID == id && n.Enabled && n.Type == "s3" {
+				reg.Nodes = append(reg.Nodes, n)
+			}
+		}
+		if len(reg.Nodes) != 1 {
+			return errors.New("签名目录中没有唯一启用的存储节点")
+		}
+	}
+	delegated := strings.Split(os.Getenv("DIST_DELEGATED_NODES"), ",")
 	var targets map[string]Target
 	var failures []error
 	for _, n := range reg.Nodes {
 		if n.Enabled && n.Type == "s3" {
+			if id == "" && slices.Contains(delegated, n.ID) {
+				fmt.Fprintf(os.Stderr, "%s 由独立任务推送\n", n.ID)
+				continue
+			}
 			if json.Unmarshal([]byte(os.Getenv("DIST_TARGETS")), &targets) != nil {
 				return errors.New("存储环境未配置")
 			}
 			t, ok := targets[n.Target]
-			if !ok || !p.Local && !strings.HasPrefix(t.Endpoint, "https://") {
+			if !ok || t.Bucket == "" || t.Secret == "" || t.Access == "" || !p.Local && !strings.HasPrefix(t.Endpoint, "https://") {
 				return denied
 			}
 			if p.Dry {
@@ -138,23 +214,23 @@ func (p Publisher) pushNode(idx Index, n Node, t Target) error {
 			if e != nil {
 				return e
 			}
-			if h, e := decode(raw, p.Keys, &m, false); e != nil || h != r.Hash || m.Check(p.Policy) != nil {
+			if h, e := decode(raw, p.Keys, &m, false); e != nil || h != r.Hash || m.Ref() != r || m.Check(p.Policy) != nil {
 				return corrupt
 			}
+			if p.SkipCurrent && old.Ref == r {
+				fmt.Fprintf(os.Stderr, "%s %s 已是当前版本\n", id, r.Version)
+				if e = p.pruneBucket(b, c, m); e != nil {
+					return e
+				}
+				continue
+			}
+			fmt.Fprintf(os.Stderr, "%s %s 校验并推送 %d 个文件\n", id, r.Version, len(m.Files))
 			if e = a.materialize(m, filepath.Join(dir, id)); e != nil {
 				return e
 			}
 			base := Dir(id, m.Version) + "/"
-			for _, item := range m.Files {
-				f, e := os.Open(filepath.Join(dir, id, item.Path))
-				if e != nil {
-					return e
-				}
-				e = b.put(base+item.Path, f, item.Hash, true)
-				f.Close()
-				if e != nil {
-					return e
-				}
+			if e = b.upload(filepath.Join(dir, id), base, m.Files); e != nil {
+				return e
 			}
 			if e = b.meta(base+"manifest.json", raw); e != nil {
 				return e

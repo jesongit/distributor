@@ -1,0 +1,68 @@
+name: 发布 xdata 兼容镜像和 Distributor 节点
+description: 在授权仓库的保护环境内执行已固定版本的发布程序
+inputs:
+  tag:
+    description: latest 或历史 data-N
+    default: latest
+  check_only:
+    description: 仅校验上游
+    default: 'false'
+  account:
+    description: R2 账号
+    required: true
+  access:
+    description: 桶访问 ID
+    required: true
+  secret:
+    description: 桶访问密钥
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: 校验兼容镜像程序
+      if: github.event_name != 'schedule'
+      shell: bash
+      run: |
+        python3 -m venv "$RUNNER_TEMP/legacy"
+        source "$RUNNER_TEMP/legacy/bin/activate"
+        python -m pip install --only-binary=:all: --require-hashes -r deploy/xdata/requirements.txt
+        python -m unittest discover -b -s deploy/xdata
+    - name: 只校验原始发布
+      if: inputs.check_only == 'true'
+      env:
+        TAG: ${{ inputs.tag }}
+      shell: bash
+      run: '"$RUNNER_TEMP/legacy/bin/python" deploy/xdata/sync.py --tag "$TAG" --check-only'
+    - name: 保留既有签名入口、历史 JSON 和三档图片
+      if: github.event_name != 'schedule' && inputs.check_only != 'true'
+      env:
+        TAG: ${{ inputs.tag }}
+        R2_ACCOUNT_ID: ${{ inputs.account }}
+        R2_ACCESS_KEY_ID: ${{ inputs.access }}
+        R2_SECRET_ACCESS_KEY: ${{ inputs.secret }}
+      shell: bash
+      run: '"$RUNNER_TEMP/legacy/bin/python" deploy/xdata/sync.py --tag "$TAG"'
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+      if: inputs.tag == 'latest' && inputs.check_only != 'true'
+      with:
+        go-version-file: go.mod
+        cache: false
+    - name: 读取公开签名目录并构建固定版本
+      if: inputs.tag == 'latest' && inputs.check_only != 'true'
+      shell: bash
+      run: |
+        git clone --depth=1 --single-branch --branch dist https://github.com/jesongit/distributor.git out/snapshot
+        go build -mod=readonly -o out/distributor ./cmd/distributor
+    - name: 校验分发签名并推送 xdata 节点
+      if: inputs.tag == 'latest' && inputs.check_only != 'true'
+      shell: bash
+      env:
+        DIST_PUBLIC_KEYS: 1F/dBB/QXKyfeOp6SrMnNMTTJ6qXBg2L6SdBTkp8OmQ=
+        DIST_HOSTS: api.github.com,github.com,release-assets.githubusercontent.com,objects.githubusercontent.com,raw.githubusercontent.com
+        R2_ACCOUNT_ID: ${{ inputs.account }}
+        R2_ACCESS_KEY_ID: ${{ inputs.access }}
+        R2_SECRET_ACCESS_KEY: ${{ inputs.secret }}
+      run: |
+        args=()
+        if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then args+=(--if-changed); fi
+        python3 deploy/xdata/push.py "${args[@]}"

@@ -1,0 +1,9 @@
+id: xdata
+name: Cloudflare R2
+type: s3
+target: xdata
+enabled: true
+priority: 2
+endpoints:
+  dual: https://xdata.pid.im/distributor
+projects: [data, toolbox]

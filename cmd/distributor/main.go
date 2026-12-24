@@ -41,7 +41,11 @@ func run(cmd string) error {
 	}
 	conf := fs.String("config", defaultConfig, "节点配置")
 	repo := fs.String("repo", os.Getenv("DIST_REPO"), "公开分发仓库 owner/repo")
-	node := fs.String("node", os.Getenv("DIST_NODE"), "已登记的节点 ID")
+	nodeDefault := os.Getenv("DIST_NODE")
+	if cmd == "push" {
+		nodeDefault = ""
+	}
+	node := fs.String("node", nodeDefault, "已登记的节点 ID")
 	pub := fs.String("public-key", os.Getenv("DIST_PUBLIC_KEY"), "固定发布公钥")
 	data := fs.String("data", "/data", "仓库模式数据目录")
 	https := fs.Bool("https", false, "在仓库模式使用 Caddy 自动签发证书")
@@ -53,6 +57,7 @@ func run(cmd string) error {
 	archive := fs.String("archive", "", "整包 ZIP 输出路径")
 	proxy := fs.String("github-proxy", os.Getenv("DIST_GITHUB_PROXY"), "GitHub 公开附件加速地址")
 	only := fs.String("project", "", "指定项目")
+	skipCurrent := fs.Bool("if-changed", false, "推送时跳过已就绪的相同版本")
 	health := fs.String("health-url", "http://127.0.0.1:8080/healthz", "存活检查地址")
 	fs.Bool("json", true, "输出 JSON 摘要")
 	fs.Parse(os.Args[2:])
@@ -91,6 +96,12 @@ func run(cmd string) error {
 		}
 		return e
 	case "validate", "publish", "push":
+		if cmd == "push" && *node != "" {
+			if *root == "" {
+				return errors.New("需要 --out")
+			}
+			return (dist.Publisher{Policy: pol, Root: *root, Keys: keys, Dry: *dry, Only: *only, SkipCurrent: *skipCurrent}).PushSigned(*node)
+		}
 		r, e := dist.Load(*reg, pol)
 		if e != nil {
 			return e
@@ -104,6 +115,7 @@ func run(cmd string) error {
 		}
 		p := dist.Publisher{Policy: pol, Root: *root, Keys: keys, Dry: *dry, Init: *init, Only: *only}
 		if cmd == "push" {
+			p.SkipCurrent = *skipCurrent
 			return p.Push(r)
 		}
 		if b := dist.Key(os.Getenv("DIST_SIGN_SEED")); len(b) == 32 {
