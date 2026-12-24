@@ -45,6 +45,14 @@
 - 修正 Starlight 侧栏语法和测试类型，调整容器测试上游为包含 httpd 的 BusyBox。首次拉取 MinIO 镜像被拒绝，改用本地 S3 协议实现，未验证 MinIO 本身。
 - 加强 dist 验签、同序号冲突、上游业务版本防回退和图片索引完整性检查。密钥仅存在测试进程或部署环境，测试仓库在 out 下，未纳入交付。
 
-## 未执行与上线条件
+## 公开发行和节点验收
 
-首轮本地验收未使用生产桶或上游发行包。后续公开发布已推送至 [GitHub](https://github.com/jesongit/distributor)，[云端检查](https://github.com/jesongit/distributor/actions/runs/51557116636) 通过，[Docker Hub](https://hub.docker.com/r/posase/distributor) 的 v0.1.0 和 latest 均已验证匿名访问和双架构版本。尚未配置生产资源或部署 Pages。需按 [部署手册](DEPLOY.md) 配置域名、密钥、目标和审批规则后，另行授权执行。原生 ARM 主机与公网双栈入站未提供，未对物理磁盘实施断电或写满测试。应在实际节点复验卷权限、端口、防火墙、TLS、实测 150 Mbps 和断网重启。真实资料容量、第三方配额、真实 PAT 分支保护及已转换 wiki 包仍待验证。
+[GitHub 仓库](https://github.com/jesongit/distributor) 与 [Docker Hub](https://hub.docker.com/r/posase/distributor) 已公开。镜像 v0.1.0 和 latest 已验证匿名访问和双架构清单。以下检查使用 [Posase 配置](../deploy/posase/) 和锁定摘要的 Docker Hub 镜像。
+
+- [云端检查](https://github.com/jesongit/distributor/actions/runs/51561358487) 通过。[首次签名发布](https://github.com/jesongit/distributor/actions/runs/51561371851) 第一次遇到上游请求失败，未写入空目录，重跑成功。dist 的 12 份文件通过 verify-dist，GitHub Pages 和 Raw 的副本逐字节相同。
+- Docker Desktop Linux 容器使用独立空卷，先从实际签名目录完成同步，再执行 verify。工具箱 v1.1.8 和资料 data-8 合计 6045 个文件。强制重建容器后节点状态与重建前相同。Caddy 校验通过。
+- 从测试节点下载固定版本的 toolbox.exe 和 data.zip，SHA-256 分别为 `74fde65a44c51c64e2b72b6877f058b2d8ec530326831f7e105ea17d480b5fa0` 和 `00664866f3fcefd673ce66ec3e5de781c962178010e19eeb6a6deab6be60f11c`，与签名清单一致。
+
+## 仍需现场验证
+
+尚未部署到用户服务器。需实测公网分流、双栈防火墙、证书、带宽与断网重启。GitHub Pages 提供公开目录，未启用 Cloudflare 管理后台、生产 Access、PAT 或 R2。未在原生 ARM 主机、物理断电或写满场景下验证，wiki 仍待提供转换包。

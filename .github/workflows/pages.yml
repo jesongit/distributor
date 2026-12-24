@@ -2,7 +2,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ['website/**', 'schemas/**', '.github/workflows/pages.yml']
+    paths: ['website/**', 'schemas/**', 'deploy/posase/**', '.github/workflows/pages.yml']
   workflow_call:
   workflow_dispatch:
 permissions:
@@ -62,6 +62,10 @@ jobs:
       - run: |
           go run ./cmd/distributor verify-dist --out out/snapshot/api/v1
           rm -rf website/dist/admin
+          if [[ -f deploy/posase/compose.yaml ]]; then
+            docker compose -f deploy/posase/compose.yaml --profile https config --quiet
+            git -C deploy/posase archive --format=zip -o ../../website/dist/posase.zip HEAD -- Caddyfile README.md agent.config.yaml compose.yaml publisher.pub
+          fi
           mkdir -p website/dist/api
           cp -R out/snapshot/api/v1 website/dist/api/
           test -z "$(find website/dist -type f -size +25M -print -quit)"

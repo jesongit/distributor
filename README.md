@@ -2,7 +2,11 @@
 
 用于公开文件的版本发布和镜像。Go 程序负责生成签名清单、拉取快照、静态下载和 S3 推送。Astro、Starlight、Vue 3 共用一个 Pages 站点。只有管理员操作进入 Functions。
 
+[公开目录](https://jesongit.github.io/distributor/) · [签名元数据](https://jesongit.github.io/distributor/api/v1/projects.json) · [发布记录](https://github.com/jesongit/distributor/actions/workflows/publish.yml)
+
 ## 部署 Agent
+
+已登记的 Posase 服务器可直接使用[三域名部署包](deploy/posase/)，公钥、镜像摘要和项目列表已填好。其他服务器请另选唯一节点 ID，按下方通用流程配置。
 
 [Docker Hub](https://hub.docker.com/r/posase/distributor) · [服务器部署步骤](docs/QUICKSTART.md) · [中心、密钥和回滚](docs/DEPLOY.md)
 
@@ -51,7 +55,7 @@ out/distributor clean --config agent.yaml --dry-run
 out/distributor agent --config agent.yaml
 ```
 
-Windows 构建时将输出名改为 out/distributor.exe。发布用环境变量见部署文档。registry 默认空，examples 为停用示例。--init 只在首次创建目录时使用。命令默认向标准输出返回 JSON 摘要，错误在标准错误。签名失败、上游错误、预算不足返回非零。push 单独推送已验证版本。管理任务不接收 shell 命令。
+Windows 构建时将输出名改为 out/distributor.exe。发布用环境变量见部署文档。registry 已启用星笺工具箱、星笺资料和 main-server，examples 为停用示例。--init 只在首次创建目录时使用。命令默认向标准输出返回 JSON 摘要，错误在标准错误。签名失败、上游错误、预算不足返回非零。push 单独推送已验证版本。管理任务不接收 shell 命令。
 
 ### 本地检查
 

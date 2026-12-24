@@ -1,6 +1,8 @@
 # 在 Linux 上部署 Distributor Agent
 
-适用于已安装 Docker Engine 和 Compose v2 的 amd64 或 arm64 主机。首次自建平台先看下方「没有中心时」，已有中心只需向维护者取得站点根地址、节点 ID、项目列表、允许的来源域名和可信发布公钥。
+已登记的 main-server 使用[Posase 三域名配置](../deploy/posase/)，可跳过通用模板。
+
+以下适用于已安装 Docker Engine 和 Compose v2 的 amd64 或 arm64 主机。首次自建平台先看下方「没有中心时」，已有中心只需向维护者取得站点根地址、节点 ID、项目列表、允许的来源域名和可信发布公钥。
 
 ## 1. 获取程序
 
@@ -46,6 +48,6 @@ healthz 返回 204 表示存活。status.json 的 projects 中出现目标版本
 
 ## 没有中心时
 
-仓库初始 registry 为空，GitHub 仓库主页不能充当中心。先按 [中心部署](DEPLOY.md#发布环境) 配置 GitHub Actions 和 Pages，设置发布密钥、公钥、来源白名单及自有站点。使用可信 main 手动运行 publish 的 bootstrap 生成第一份签名目录。在 registry/projects 和 registry/nodes 登记获授权的真实数据并启用，确认站点 /api/v1/projects.json 能返回签名目录。公开官网与后台单独部署到 Pages，Agent 只负责下载与静态服务。
+独立部署时，请先在自己的副本中更换 registry 登记、域名和密钥，再按 [中心部署](DEPLOY.md#发布环境) 配置 GitHub Actions 和 Pages，设置发布密钥、公钥、来源白名单及自有站点。使用可信 main 手动运行 publish 的 bootstrap 生成第一份签名目录。在 registry/projects 和 registry/nodes 登记获授权的真实数据并启用，确认站点 /api/v1/projects.json 能返回签名目录。公开官网与后台单独部署到 Pages，Agent 只负责下载与静态服务。
 
 只想在本机试用时，使用 Git 克隆完整仓库，在仓库内运行 `npm --prefix website run start`。演示站使用临时密钥和仅回环地址，不要拿它给公网节点配置。

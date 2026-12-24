@@ -17,11 +17,13 @@
 
 | 阶段 | 实现与决策 | 已执行命令和证据 | 仍需验证 |
 |---|---|---|---|
-| P0 | 空目录初始化 main，严格 YAML 和共享 v1 Schema，见 PROTOCOL.md | go test ./schemas、npm test 共用 cases.json | 真实域名及公钥 |
+| P0 | 空目录初始化 main，严格 YAML 和共享 v1 Schema，见 PROTOCOL.md | go test ./schemas、npm test 共用 cases.json | 公网解析分流 |
 | P1 | Release、固定文件、签名外部清单、分片 ZIP 和本地镜像 | TestReleaseAndBucket、TestDemo、TestZipAndResume | 超大数据规模 |
 | P2 | 非 root 只读容器、持久卷、独立 tcp4/tcp6 和出口预算 | 双平台 buildx、tests/docker.mjs、TestBandwidth | 原生 arm64 和外网 DNS |
-| P3 | dist 单写入者、Pages 独立部署、S3 SDK、业务转换 | actionlint、gofakes3 测试桶、TestAdapters、TestRevisionsAndReplay | 真实 Actions、R2、在线上游 |
+| P3 | dist 单写入者、Pages 独立部署、S3 SDK、业务转换 | actionlint、gofakes3 测试桶、TestAdapters、TestRevisionsAndReplay | 真实 R2 |
 | P4 | Astro、Starlight、Vue 3、Access、细粒度 PAT、后台七个功能区 | npm ci、check、test、build、Wrangler 本地编译、e2e | 生产 Access、分支规则和凭据 |
 | P5 | 预览失败后重试丢失绑定已修复，手机表格重排，补强图片索引、历史保护、模拟权限测试 | go vet、go test -race、浏览器端到端与容器重建复验。截图在 evidence | 见 ACCEPTANCE.md |
+
+上线补充记录见 [Posase 节点](../deploy/posase/) 和[验收记录](ACCEPTANCE.md)。GitHub Actions 负责上游签名校验、目录签名和公开站点发布，私钥只存于 publisher 环境。
 
 如需继续开发，先检查当前工作树和 [验收记录](ACCEPTANCE.md)，不要覆盖已有快照、真实凭据或未提交修改。
