@@ -17,6 +17,7 @@ import {
   type Files,
 } from "./config"
 import { api, copy, ApiError } from "./client"
+import { settings } from "./deployment"
 import { size } from "./catalog"
 const props = defineProps<{
   kind: Kind
@@ -137,6 +138,23 @@ function imported() {
   } catch (e) {
     error.value = String(e)
   }
+}
+function setDefault(key: string, e: Event) {
+  const x = model.value
+  const input = e.target as HTMLInputElement
+  if (input.value === "") {
+    if (x.defaults) {
+      delete x.defaults[key]
+      if (!Object.keys(x.defaults).length) delete x.defaults
+    }
+  } else {
+    x.defaults ??= {}
+    x.defaults[key] = input.valueAsNumber
+  }
+}
+function changeNodeType() {
+  if (model.value.type !== "agent") delete model.value.defaults
+  if (model.value.type !== "s3") delete model.value.target
 }
 function optional(obj: Config, k: string, e: Event) {
   const v = (e.target as HTMLInputElement).value
@@ -332,7 +350,7 @@ async function save(confirm = false) {
           <label
             >节点类型<select
               v-model="model.type"
-              @change="model.type !== 's3' && delete model.target"
+              @change="changeNodeType"
             >
               <option value="agent">Agent</option>
               <option value="s3">S3 / R2</option>
@@ -358,6 +376,16 @@ async function save(confirm = false) {
           <label v-if="model.type === 's3'"
             >存储别名<input v-model="model.target"
           /></label>
+          <template v-if="model.type === 'agent'">
+            <h3>服务器默认值</h3>
+            <p>留空使用镜像默认值。发布后随同步生效，服务器可覆盖并设置硬上限。</p>
+            <div class="grid">
+              <label v-for="f in settings" :key="f.key">{{f.label}}
+                <input type="number" :value="model.defaults?.[f.key]" :placeholder="String(f.value)" :min="f.min" :max="f.max" @input="setDefault(f.key,$event)"/>
+              </label>
+            </div>
+            <p>默认本机上限为总带宽 150 Mbps、单请求 50 Mbps、存储 100 GiB、并发 8，同步间隔至少 30 秒。提高上限需在服务器上调整。</p>
+          </template>
           <h3>同步项目</h3>
           <label v-for="p in projects"
             ><input type="checkbox" v-model="model.projects" :value="p.id" />
@@ -382,7 +410,9 @@ async function save(confirm = false) {
           </details>
         </section>
         <section v-if="model.type === 'agent'" class="panel">
-          <h3>Compose 部署</h3>
+          <h3>部署节点</h3>
+          <p>确认合并并发布后，在节点管理列表点击「部署命令」即可复制 docker run。</p>
+          <details><summary>手动配置 Compose</summary>
           <p>先在 agent.yaml 中配置 ID、中心、公钥及本地权限。</p>
           <pre>{{ example }}</pre>
           <button @click="copy(example).then((v) => (note = v))">
@@ -391,7 +421,7 @@ async function save(confirm = false) {
             @click="copy('docker compose up -d').then((v) => (note = v))"
           >
             复制启动命令
-          </button>
+          </button></details>
         </section>
       </aside>
     </div>

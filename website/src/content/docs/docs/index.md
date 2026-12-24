@@ -5,7 +5,9 @@ title: 快速上手
 
 ## 部署节点
 
-下载发行镜像或在仓库执行 `docker build -t distributor:local .`。复制 agent.example.yaml 为 agent.yaml，填写经独立渠道确认的公钥、允许的上游主机和项目 ID。设置 roots 为站点根地址。执行 `docker compose up -d` 后查看 /healthz 和 /status.json。
+已登记节点可从后台「节点管理 → 部署命令」选择已有反代或内置 HTTPS，复制 docker run 到服务器。GitHub Pages 也提供[只读命令生成器](../#deploy)。新节点需要先完成登记和签名发布。
+
+手动填写配置时，下载发行镜像或在仓库执行 `docker build -t distributor:local .`。复制 agent.example.yaml 为 agent.yaml，填写经独立渠道确认的公钥、允许的上游主机和项目 ID。设置 roots 为站点根地址。执行 `docker compose up -d` 后查看 /healthz 和 /status.json。
 
 ## 注册项目
 

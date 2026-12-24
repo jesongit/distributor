@@ -1,6 +1,11 @@
 name: posase-image
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        type: choice
+        options: [repo, posase]
+        default: repo
 permissions:
   packages: write
 jobs:
@@ -9,12 +14,19 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # Promote the exact tested Docker Hub image, including both architectures.
-      SOURCE: docker.io/posase/distributor@sha256:f5eb3b2670693f56601ded6828181cfc88abd5675588fb509dd0d233cb3270d8
+      VARIANT: ${{ inputs.variant }}
+      REPO_IMAGE: docker.io/posase/distributor@sha256:751cfb08afda76d3cc94412e6b0afbc79bc817732e0410ccab3d6e197efc7cb9
+      POSASE_IMAGE: docker.io/posase/distributor@sha256:f5eb3b2670693f56601ded6828181cfc88abd5675588fb509dd0d233cb3270d8
     steps:
       - name: Check the public node image
         run: |
-          docker run --rm --network none "$SOURCE" verify --config /config/agent.yaml
-          docker run --rm --network none --entrypoint caddy "$SOURCE" validate --config /etc/caddy/Caddyfile
+          if [ "$VARIANT" = repo ]; then
+            docker run --rm --network none "$REPO_IMAGE" version
+            docker run --rm --network none --entrypoint caddy "$REPO_IMAGE" version
+          else
+            docker run --rm --network none "$POSASE_IMAGE" verify --config /config/agent.yaml
+            docker run --rm --network none --entrypoint caddy "$POSASE_IMAGE" validate --config /etc/caddy/Caddyfile
+          fi
           if ! command -v skopeo >/dev/null; then
             sudo apt-get update -qq
             sudo apt-get install -y skopeo
@@ -25,4 +37,10 @@ jobs:
         run: |
           printf '%s' "$TOKEN" | skopeo login --username "$GITHUB_ACTOR" --password-stdin ghcr.io
           trap 'skopeo logout ghcr.io' EXIT
-          skopeo copy --all --preserve-digests "docker://$SOURCE" "docker://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/distributor:posase"
+          dest="docker://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/distributor"
+          if [ "$VARIANT" = repo ]; then
+            skopeo copy --all --preserve-digests "docker://$REPO_IMAGE" "$dest:repo"
+            skopeo copy --all --preserve-digests "$dest:repo" "$dest:latest"
+          else
+            skopeo copy --all --preserve-digests "docker://$POSASE_IMAGE" "$dest:posase"
+          fi

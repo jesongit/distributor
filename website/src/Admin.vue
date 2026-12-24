@@ -25,6 +25,7 @@ import {
   Cloud,
   ArrowRight,
 } from "lucide-vue-next"
+import Deployment from "./Deployment.vue"
 import Brand from "./Brand.vue"
 import Editor from "./Editor.vue"
 import { api, ApiError } from "./client"
@@ -55,7 +56,7 @@ const tab = ref("overview"),
   filter = ref(""),
   choice = ref(""),
   action = ref("check")
-const { index, states, refresh, probe, testing, cancel, result, error } =
+const { index, nodes: publishedNodes, states, refresh, probe, testing, cancel, result, error } =
   catalog()
 const title = computed(() => tabs.find((t) => t[0] === tab.value)?.[1])
 function entries(kind: string) {
@@ -67,6 +68,7 @@ const projects = computed(() => entries("projects")),
   nodes = computed(() => entries("nodes")),
   runs = computed<Config[]>(() => state.value?.runs || []),
   prs = computed<Config[]>(() => state.value?.prs || [])
+const deployed = computed(() => publishedNodes.value.find(n=>n.type==="agent" && n.enabled && n.id===drawer.value?.id))
 const isProject = computed(() => tab.value === "projects")
 const rows = computed(() =>
   (isProject.value ? projects.value : nodes.value).filter(
@@ -464,6 +466,7 @@ onUnmounted(() => {
                       </td>
                       <td>
                         <button @click="edit(x)">编辑</button>
+                        <button class="plain" v-if="!isProject && x.type==='agent' && x.enabled" @click="drawer=x">部署命令</button>
                         <button
                           class="plain"
                           v-if="isProject"
@@ -657,6 +660,10 @@ onUnmounted(() => {
           </button></template
         ><template v-if="drawer"
           ><h2>{{ drawer.name }}</h2>
+          <template v-if="drawer.type==='agent' && drawer.enabled">
+            <Deployment v-if="deployed && !error" :key="drawer.id" :node="deployed" :repo="state!.repo" :local="state!.local" />
+            <p v-else class="warn">等待签名目录发布此节点或刷新后再试。</p>
+          </template>
           <pre>{{ serialize(drawer) }}</pre>
           <button @click="edit(drawer)">编辑配置</button></template
         >

@@ -26,6 +26,7 @@ jobs:
         run: npm ci && npm run build
         env:
           PUBLIC_REPO: ${{ github.repository }}
+          PUBLIC_DIST_KEYS: ${{ vars.DIST_PUBLIC_KEYS }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: dist, path: out/snapshot, persist-credentials: false}
       - run: |
@@ -57,6 +58,7 @@ jobs:
           PUBLIC_BASE: /${{ github.event.repository.name }}/
           PUBLIC_STATIC_ONLY: "true"
           PUBLIC_REPO: ${{ github.repository }}
+          PUBLIC_DIST_KEYS: ${{ vars.DIST_PUBLIC_KEYS }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: dist, path: out/snapshot, persist-credentials: false}
       - run: |

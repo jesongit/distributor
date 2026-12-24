@@ -12,7 +12,7 @@ async function poll(check: () => Promise<boolean>) {
   }
   throw Error("未观测到预期结果")
 }
-const folder = "../docs/evidence"
+const folder = process.env.DIST_EVIDENCE_DIR || "../docs/evidence"
 mkdirSync(folder, { recursive: true })
 const browser = await chromium.launch({
   executablePath:
@@ -128,9 +128,26 @@ try {
   console.log("本地 Git PR、发布、Agent、后台停用后的下载通过", digest)
   repo.disabled = false
   await page.goto(url + "/admin/#nodes")
+  await click("部署命令")
+  await text("Docker 一键部署")
+  await fill("本机端口","18080")
+  await text("127.0.0.1:18080:8080")
+  await page.locator(".deployment summary").click()
+  await fill("并发数","3")
+  await text("DIST_CONCURRENCY=3")
+  await page.context().grantPermissions(["clipboard-read","clipboard-write"])
+  await click("复制 docker run")
+  await text("已复制")
+  const run=await page.evaluate(()=>navigator.clipboard.readText())
+  assert.match(run,/DIST_REPO=local\/distributor -e DIST_NODE=edge/)
+  assert.ok(run.endsWith("posase/distributor:repo"))
+  await shot("deploy")
+  await click("关闭")
   await click("新增节点")
   await fill("ID", "nas")
   await fill("显示名称", "家庭节点")
+  await fill("总带宽 (Mbps)", "90")
+  await fill("存储预算 (GiB)", "60")
   await fill("IPV6", "https://example.com")
   await page.getByLabel(/星图资料/).check()
   await page.setViewportSize({ width: 390, height: 844 })
@@ -147,6 +164,7 @@ try {
   await click("预览差异")
   await click("确认创建 PR")
   await approve(2)
+  assert.match((await repo.snapshot()).files["registry/nodes/nas.yaml"],/bandwidth_mbps: 90/)
   await click("节点管理")
   await page
     .getByRole("row")

@@ -14,6 +14,7 @@ import {
   Network,
   CheckCircle2,
 } from "lucide-vue-next"
+import Deployment from "./Deployment.vue"
 import Brand from "./Brand.vue"
 import { base, catalog, metadata, size, endpoint, route, labels } from "./catalog"
 import type { Config } from "./config"
@@ -125,11 +126,19 @@ async function copy(v: string) {
   }
 }
 function tab(s: string) {
+  if (staticOnly && (s === 'deploy' || location.hash === '#deploy'))
+    window.history.replaceState(null, "", s === 'deploy' ? '#deploy' : location.pathname + location.search)
   section.value = s
   current.value = undefined
   message.value = ""
 }
-onMounted(refresh)
+const agents = computed(() => nodes.value.filter(n => n.enabled && n.type === "agent"))
+const selected = ref("")
+const chosen = computed(() => agents.value.find(n=>n.id===selected.value) || agents.value[0])
+onMounted(() => {
+  if (staticOnly && location.hash === "#deploy") tab("deploy")
+  refresh()
+})
 </script>
 <template>
   <header>
@@ -143,7 +152,8 @@ onMounted(refresh)
           项目</button
         ><button :class="{ active: section === 'nodes' }" @click="tab('nodes')">
           节点</button
-        ><a :href="base + 'docs/'"><BookOpen />文档</a>
+        ><button v-if="staticOnly" :class="{active:section==='deploy'}" @click="tab('deploy')">部署</button>
+        <a :href="base + 'docs/'"><BookOpen />文档</a>
       </nav>
       <a v-if="staticOnly" :href="'https://github.com/' + repo + '/actions'" class="btn">发布记录 <ArrowUpRight /></a>
       <a v-else href="/admin/" class="btn">管理后台 <ArrowUpRight /></a>
@@ -160,7 +170,7 @@ onMounted(refresh)
             class="btn primary"
             :href="'https://github.com/' + repo + '/pkgs/container/distributor'"
             ><Download />下载 Agent</a
-          ><a class="btn" :href="base + 'docs/#部署节点'">部署节点 <ArrowUpRight /></a
+          ><button v-if="staticOnly" class="btn" @click="tab('deploy')">部署节点 <ArrowUpRight /></button><a v-else class="btn" :href="base + 'docs/#部署节点'">部署节点 <ArrowUpRight /></a
           ><a v-if="staticOnly" class="plain" :href="'https://github.com/' + repo + '/tree/main/registry'">项目配置 <ArrowRight /></a>
           <a v-else class="plain" href="/admin/#projects">注册项目 <ArrowRight /></a>
         </div>
@@ -282,6 +292,18 @@ onMounted(refresh)
         </div>
       </section>
     </div>
+    <section v-else-if="section==='deploy' && staticOnly" style="max-width:760px;margin:32px auto">
+      <h1>部署已登记的节点</h1>
+      <p>仅供节点维护者使用。这里的命令从已发布的目录生成，不会向仓库写入数据。</p>
+      <template v-if="chosen">
+        <label>已发布的 Agent<select :value="chosen.id" @change="selected=($event.target as HTMLSelectElement).value">
+          <option v-for="n in agents" :value="n.id" :key="n.id">{{n.name}} · {{n.id}}</option>
+        </select></label>
+        <Deployment :key="chosen.id" :repo="repo" :node="chosen"/>
+        <a :href="'https://github.com/' + repo + '/blob/main/registry/nodes/' + chosen.id + '.yaml'">查看节点配置 <ArrowUpRight/></a>
+      </template>
+      <p v-else>暂无已启用的 Agent 节点</p>
+    </section>
     <template v-else-if="section === 'projects'"
       ><div class="title">
         <h2>
