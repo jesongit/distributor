@@ -1,19 +1,10 @@
-import {
-  canonical,
-  validID,
-  validPath,
-  read,
-  serialize,
-  type Files,
-  type Config,
-} from "./config"
+import { canonical, validID, validPath, read, serialize, type Files, type Config } from "./config"
 import { createTwoFilesPatch } from "diff"
-import { ApiError, authorize, requests, repository } from "./pages-session"
+import { ApiError, actor, authorizedSignal, requests, repository } from "./pages-session"
 
-const hosts: string[] = (import.meta.env?.PUBLIC_DIST_HOSTS || "")
-  .split(",")
-  .filter(Boolean)
+const hosts: string[] = (import.meta.env?.PUBLIC_DIST_HOSTS || "").split(",").filter(Boolean)
 type Snapshot = { base: string; files: Files; blobs: Files }
+let activeSession: AbortSignal | undefined
 let current: Snapshot | undefined
 let history: Config[] = []
 type Client = ReturnType<typeof requests>
@@ -24,11 +15,7 @@ function sha(value: string) {
 function conflict(): never {
   throw new ApiError("main 已更新，请保留草稿，重新加载后检查差异", 409)
 }
-async function snapshot(
-  get: Client,
-  commit: Config,
-  cached?: Snapshot,
-): Promise<Snapshot> {
+async function snapshot(get: Client, commit: Config, cached?: Snapshot): Promise<Snapshot> {
   const base = sha(commit.sha)
   if (cached?.base === base) return cached
   const result = await get("/git/trees/" + sha(commit.commit.tree.sha) + "?recursive=1")
@@ -45,8 +32,7 @@ async function snapshot(
       continue
     }
     const blob = await get("/git/blobs/" + id)
-    if (blob.encoding !== "base64" || blob.sha !== id)
-      throw Error("GitHub 返回的文件无效")
+    if (blob.encoding !== "base64" || blob.sha !== id) throw Error("GitHub 返回的文件无效")
     files[entry.path] = new TextDecoder("utf-8", { fatal: true }).decode(
       Uint8Array.from(atob(blob.content), (c) => c.charCodeAt(0)),
     )
@@ -55,21 +41,15 @@ async function snapshot(
 }
 async function state() {
   const get = requests()
-  let cached = current
-  if (!cached) {
-    try {
-      const r = await fetch("./registry.json", { cache: "no-cache", credentials: "omit" })
-      if (r.ok) cached = await r.json()
-    } catch {
-      /* GitHub can also supply all files. */
-    }
-  }
+  const signal = authorizedSignal()
+  const cached = current
   let warning = ""
   const [head, jobs, log] = await Promise.allSettled([
     get("/commits/main").then((commit) => snapshot(get, commit, cached)),
     get("/actions/workflows/publish.yml/runs?branch=main&per_page=20"),
     get("/commits?sha=main&path=registry&per_page=30"),
   ])
+  signal.throwIfAborted()
   if (head.status === "rejected") {
     if (!cached) throw head.reason
     warning = "GitHub 暂不可用，正在显示缓存的配置。保存前会再次核对 main。"
@@ -100,7 +80,7 @@ async function state() {
   return {
     ...current,
     repo: repository,
-    actor: "访客",
+    actor: actor.value,
     hosts,
     direct: true,
     local: false,
@@ -126,15 +106,13 @@ function preview(data: Config) {
   if (/github_pat_|gh[pousr]_[a-zA-Z0-9]{20,}/.test(JSON.stringify(changes)))
     throw Error("配置疑似包含令牌，请移除后重试")
   const diff = Object.entries(changes)
-    .map(([path, text]) =>
-      createTwoFilesPatch(path, path, current!.files[path] || "", text),
-    )
+    .map(([path, text]) => createTwoFilesPatch(path, path, current!.files[path] || "", text))
     .join("\n")
   return { changes, diff, base: data.base }
 }
 async function save(data: Config) {
   const { changes, base } = preview(data)
-  await authorize("保存并发布")
+
   const send = requests()
   const head = await send("/commits/main")
   if (sha(head.sha) !== base) conflict()
@@ -178,11 +156,7 @@ async function restore(data: Config) {
     )
       throw Error("文件已被后续修改或涉及删除、重命名，请在 GitHub 核对")
   }
-  const before = await snapshot(
-    get,
-    await get("/commits/" + sha(commit.parents[0].sha)),
-    now,
-  )
+  const before = await snapshot(get, await get("/commits/" + sha(commit.parents[0].sha)), now)
   for (const f of paths) {
     const name = f.filename
     changes[name] =
@@ -193,6 +167,19 @@ async function restore(data: Config) {
   return preview({ base: now.base, changes })
 }
 export async function operation(action: string, data: Config = {}) {
+  const signal = authorizedSignal()
+  if (signal !== activeSession) {
+    activeSession = signal
+    signal.addEventListener(
+      "abort",
+      () => {
+        current = undefined
+        history = []
+        activeSession = undefined
+      },
+      { once: true },
+    )
+  }
   switch (action) {
     case "state":
       return state()
@@ -211,7 +198,7 @@ export async function operation(action: string, data: Config = {}) {
         !["check", "dry-run", "sync", "republish"].includes(action)
       )
         throw Error("请检查项目和任务类型")
-      await authorize("提交任务")
+
       const id = crypto.randomUUID()
       await requests()("/actions/workflows/publish.yml/dispatches", "POST", {
         ref: "main",

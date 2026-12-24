@@ -1,16 +1,8 @@
 <script setup lang="ts">
-import { ref, watch, nextTick } from "vue"
-import {
-  checking,
-  connect,
-  dismiss,
-  forget,
-  problem,
-  promptFor,
-  remembered,
-  repository,
-} from "./pages-session"
-const dialog = ref<HTMLDialogElement>()
+import { ref, watch } from "vue"
+import { LockKeyhole, ArrowRight, Github } from "lucide-vue-next"
+import { checking, connect, forget, problem, remembered, repository } from "./pages-session"
+const home = import.meta.env.BASE_URL.replace(/\/?$/, "/")
 const token = ref<HTMLInputElement>()
 const password = ref<HTMLInputElement>()
 const remember = ref(true)
@@ -18,14 +10,7 @@ function clear() {
   if (token.value) token.value.value = ""
   if (password.value) password.value.value = ""
 }
-watch(promptFor, async (label) => {
-  await nextTick()
-  clear()
-  if (label) {
-    dialog.value?.showModal()
-    ;(token.value || password.value)?.focus()
-  } else dialog.value?.close()
-})
+watch(remembered, clear)
 function submit() {
   const pending = connect(
     token.value?.value.trim() || "",
@@ -40,14 +25,13 @@ function remove() {
 }
 </script>
 <template>
-  <dialog ref="dialog" aria-labelledby="login-title" @cancel.prevent="dismiss">
-    <form @submit.prevent="submit" autocomplete="off">
-      <div>
-        <h2 id="login-title">{{ remembered ? "解锁后台" : "连接 GitHub" }}</h2>
-        <p>{{ repository }} · main</p>
-      </div>
+  <main class="admin gate">
+    <form class="panel" @submit.prevent="submit" autocomplete="off">
+      <span class="tile"><LockKeyhole v-if="remembered" /><Github v-else /></span>
+      <h1>{{ remembered ? "解锁控制台" : "连接 GitHub" }}</h1>
+      <p class="repo">{{ repository }}</p>
       <template v-if="!remembered">
-        <p>连接已有的 GitHub 授权，保存配置和提交任务共用这一份令牌。请确认它有当前仓库的相应写入权限。</p>
+        <p>使用已有的个人访问令牌。验证仓库写入权限后即可进入控制台。</p>
         <label
           >已有 GitHub 令牌<input
             ref="token"
@@ -56,86 +40,85 @@ function remove() {
             autocomplete="off"
             placeholder="粘贴已有令牌"
         /></label>
-        <label class="remember"
-          ><input v-model="remember" type="checkbox" />在本机加密保存</label
-        >
+        <label class="remember"><input v-model="remember" type="checkbox" />在本机加密保存</label>
       </template>
       <div v-if="remembered || remember">
         <label
-          >{{ remembered ? "本地密码" : "设置本地密码"
-          }}<input
+          >{{ remembered ? "本地密码" : "设置本地密码" }}
+          <input
             ref="password"
             type="password"
             required
             minlength="10"
             autocomplete="off"
             placeholder="至少 10 个字符"
-        /></label>
-        <p>
+          />
+        </label>
+        <p class="sub">
           {{
             remembered
-              ? "使用本机已保存的授权。刷新页面或闲置 15 分钟后自动锁定。"
-              : "请使用独立密码，勿填 GitHub 密码。共用电脑请取消保存。"
+              ? "本机已保存 GitHub 授权，输入本地密码即可解锁。"
+              : "请使用独立密码。共用设备请取消保存。"
           }}
         </p>
       </div>
+      <p class="sub" v-else>仅本次使用，锁定后需重新连接。</p>
       <p role="alert" v-if="problem" class="alert">{{ problem }}</p>
+      <button type="submit" class="primary" :disabled="checking">
+        {{ checking ? "验证中…" : remembered ? "解锁" : "进入控制台" }}<ArrowRight />
+      </button>
       <div class="actions">
-        <button v-if="remembered" type="button" class="plain" @click="remove">
+        <a :href="home">返回首页</a>
+        <button v-if="remembered" type="button" class="plain" :disabled="checking" @click="remove">
           忘记令牌
-        </button>
-        <span class="spacer"></span>
-        <button type="button" @click="dismiss">取消</button>
-        <button type="submit" class="primary" :disabled="checking">
-          {{
-            checking
-              ? "验证中…"
-              : (remembered ? "解锁" : "连接") +
-                (promptFor === "连接"
-                  ? ""
-                  : "并" + promptFor.replace("保存并发布", "发布"))
-          }}
         </button>
       </div>
     </form>
-  </dialog>
+  </main>
 </template>
 <style scoped>
-dialog {
-  padding: 24px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  width: min(442px, 94vw);
-  color: var(--ink);
-  box-shadow: 0 18px 64px #0b293333;
+.gate {
+  max-width: 462px;
+  padding-top: clamp(20px, 7vh, 84px);
 }
-dialog::backdrop {
-  background: #10273366;
+.gate .panel {
+  padding: clamp(20px, 5vw, 34px);
 }
-form {
-  display: grid;
-  gap: 16px;
+.gate .tile {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+}
+.tile svg {
+  width: 23px;
+  height: 23px;
+}
+h1 {
+  font-size: 26px;
+  margin: 14px 0 2px;
 }
 p {
   font-size: 14px;
-  overflow-wrap: anywhere;
-  color: var(--muted);
+}
+.repo {
+  font-family: var(--site-code);
+  margin: 4px 0 18px;
 }
 label {
-  margin: 0;
-  display: grid;
-  gap: 5px;
-  font-size: 14px;
+  margin: 17px 0 8px;
 }
 .remember {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
-input[type="password"] {
+.primary {
+  margin-top: 12px;
+  min-height: 44px;
   width: 100%;
 }
 .actions {
-  gap: 8px;
+  justify-content: space-between;
+  margin-top: 18px;
 }
 </style>

@@ -1,6 +1,6 @@
 ---
 import SiteBar from "../../SiteBar.astro"
-import Admin from "../../Admin.vue"
+import AdminEntry from "../../AdminEntry.vue"
 import "../../style.css"
 ---
 <!doctype html>
@@ -19,6 +19,6 @@ import "../../style.css"
   </head>
   <body class="console-page">
     <header class="site-top"><SiteBar admin /></header>
-    <Admin client:only="vue" />
+    <AdminEntry client:only="vue" />
   </body>
 </html>

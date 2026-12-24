@@ -17,13 +17,18 @@ page.setDefaultTimeout(6000)
 const errors: string[] = []
 page.on("pageerror", (e) => errors.push(e.message))
 page.on("console", (m) => {
-  if (m.text().includes("Content Security Policy")) errors.push(m.text())
+  if (
+    (m.type() === "error" && !m.text().startsWith("Failed to load resource")) ||
+    m.text().includes("Content Security Policy")
+  )
+    errors.push(m.text())
 })
 page.on("dialog", (d) => d.accept())
 const base = "a".repeat(40),
   next = "b".repeat(40),
   tree = "c".repeat(40),
   blob = "d".repeat(40),
+  originalProject = "f".repeat(40),
   old = "e".repeat(40)
 const node = "registry/nodes/test-server.yaml"
 const config =
@@ -36,11 +41,14 @@ const password = "local-test-password"
 let head = base,
   saved = "",
   writes = 0,
+  canWrite = false,
+  adminReads = 0,
   expired = false,
   offline = false
 const click = (name: string) => page.getByRole("button", { name, exact: true }).first().click()
-const see = (value: string) => page.getByText(value, { exact: false }).first().waitFor()
-const submit = () => page.locator("dialog button[type=submit]").click()
+const see = (value: string) =>
+  page.getByText(value, { exact: false }).filter({ visible: true }).first().waitFor()
+const submit = () => page.locator("form button[type=submit]").click()
 const field = page.getByLabel("显示名称")
 const pass = page.getByPlaceholder("至少 10 个字符")
 const storage = () => page.evaluate(() => JSON.stringify(localStorage))
@@ -114,12 +122,7 @@ await page.route("**/*", async (route) => {
         })
       throw Error("Unexpected catalog read " + path)
     }
-    if (path.endsWith("/registry.json"))
-      return json({
-        base,
-        files: { [node]: config, [proj]: project },
-        blobs: { [node]: old, [proj]: old },
-      })
+    assert(!path.endsWith("/registry.json"))
     if (path.endsWith("projects.json") || path.endsWith("nodes.json"))
       return json({
         payload: Buffer.from('{"revision":1,"projects":[],"nodes":[]}').toString("base64"),
@@ -131,18 +134,19 @@ await page.route("**/*", async (route) => {
   assert.equal(url.origin, "https://api.github.com")
   if (offline) return json({}, 403)
   const auth = req.headers().authorization
-  if (auth) assert.equal(auth, "Bearer " + key)
+  assert.equal(auth, "Bearer " + key)
   if (expired && auth) return json({}, 401)
   if (path === "/user") {
     assert.ok(auth)
     return json({ login: "owner" })
   }
   const p = path.slice(("/repos/" + repo).length)
-  if (!p) return json({ permissions: { push: true }, full_name: repo })
+  if (!p) return json({ permissions: { push: canWrite }, full_name: repo })
+  adminReads++
   if (p === "/commits/main" || p === "/commits/" + base)
     return json({
       sha: p.endsWith("main") ? head : base,
-      commit: { tree: { sha: p.endsWith("main") ? tree : old } },
+      commit: { tree: { sha: p.endsWith("main") && head === next ? next : tree } },
     })
   if (p.endsWith("/runs")) return json({ workflow_runs: [] })
   const log = {
@@ -156,15 +160,17 @@ await page.route("**/*", async (route) => {
   if (p.startsWith("/git/trees/"))
     return json({
       tree: [
-        { path: node, type: "blob", mode: "100644", sha: p.endsWith(old) ? old : blob },
-        { path: proj, type: "blob", mode: "100644", sha: old },
+        { path: node, type: "blob", mode: "100644", sha: p.endsWith(next) ? blob : old },
+        { path: proj, type: "blob", mode: "100644", sha: originalProject },
       ],
     })
   if (p.startsWith("/git/blobs/"))
     return json({
-      sha: p.endsWith(old) ? old : blob,
+      sha: p.split("/").at(-1),
       encoding: "base64",
-      content: Buffer.from(p.endsWith(old) ? config : saved).toString("base64"),
+      content: Buffer.from(
+        p.endsWith(originalProject) ? project : p.endsWith(old) ? config : saved,
+      ).toString("base64"),
     })
   assert.ok(auth)
   const data = req.postDataJSON()
@@ -196,78 +202,117 @@ await page.route("**/*", async (route) => {
   throw Error("Unexpected request " + path)
 })
 try {
+  const gated = async () => {
+    await page.locator(".gate").waitFor()
+    assert.equal(
+      await page.locator(".workspace, .console-tabs, .drawer, .deployment, .quick-editor").count(),
+      0,
+    )
+  }
+  const connect = async () => {
+    await page.getByLabel("已有 GitHub 令牌").fill(key)
+    await pass.fill(password)
+    await submit()
+  }
+  const unlock = async () => {
+    assert.equal(await page.getByLabel("已有 GitHub 令牌").count(), 0)
+    await pass.fill(password)
+    await submit()
+    await see("锁定")
+  }
+  await page.clock.install()
   await page.goto(origin + "#jobs")
-  const workflow = page.getByRole("link", { name: "到 GitHub 运行" })
-  assert.equal(
-    await workflow.getAttribute("href"),
-    `https://github.com/${repo}/actions/workflows/publish.yml`,
-  )
-  await page.getByLabel("操作", { exact: true }).selectOption("dry-run")
-  assert.deepEqual(await page.locator(".panel p code").allTextContents(), ["dry-run", "demo"])
-  assert.equal(await page.locator("dialog[open]").count(), 0)
+  await gated()
+  await page.goto(origin + "#deploy")
+  await gated()
+  await connect()
+  await see("没有此仓库的写入权限")
+  await gated()
+  assert.equal(adminReads, 0)
   assert.equal(writes, 0)
+  assert.equal(await storage(), "{}")
+  canWrite = true
+  await connect()
+  await see("部署已登记的节点")
+  assert.ok((await storage()).includes("distributor:github"))
+  assert.ok(!(await storage()).includes(key) && !(await storage()).includes(password))
+  await click("项目管理")
+  await click("新增项目")
+  await page.getByLabel("GitHub 仓库").fill("https://github.com/demo/My.App.git")
+  const id = page.getByLabel("ID", { exact: true })
+  assert.equal(await id.inputValue(), "my-app")
+  assert.equal(await field.inputValue(), "My.App")
+  await click("预览差异")
+  await see("实际变更")
+  await see("repo: demo/My.App")
+  await click("返回列表")
+  await click("编辑")
+  await page.locator("summary").filter({ hasText: "高级设置" }).click()
+  await page.getByLabel("归档项目").check()
+  assert(await page.getByLabel("启用", { exact: true }).isDisabled())
+  await click("预览差异")
+  await see("archived: true")
+  await click("返回列表")
   await click("节点管理")
+  await click("新增节点")
+  await page.getByLabel("访问地址", { exact: true }).fill("github.com")
+  assert.equal(await id.inputValue(), "github-com")
+  assert.equal(await field.inputValue(), "github.com")
+  await click("预览差异")
+  await see("dual: https://github.com")
+  assert.match(
+    await page.locator(".panel pre").last().innerText(),
+    /projects:\s*\+?\s*- ["']\*["']/,
+  )
+  await click("返回列表")
   await click("编辑")
   await field.fill("Updated")
   await click("预览差异")
   await see("实际变更")
-  await click("保存并发布")
-  await click("取消")
-  assert.equal(await field.inputValue(), "Updated")
   assert.equal(writes, 0)
   await click("保存并发布")
-  await page.getByLabel("已有 GitHub 令牌").fill(key)
-  await pass.fill(password)
-  await submit()
   await see("已提交")
   assert.equal(writes, 3)
-  assert.ok((await storage()).includes("distributor:github"))
-  assert.ok(!(await storage()).includes(key) && !(await storage()).includes(password))
   await see("Updated")
   await page.getByRole("button", { name: /变更记录/ }).click()
   await click("预览恢复")
   await see("确认恢复并发布")
   await click("发布任务")
   await page.reload()
-  await see("提交时只需输入本地密码")
-  await click("提交任务")
-  await see("解锁并提交任务")
-  assert.equal(await page.locator("dialog input[type=password]").count(), 1)
-  assert.equal(await page.getByLabel("已有 GitHub 令牌").count(), 0)
+  await gated()
+  await see("解锁控制台")
+  assert.equal(await page.locator("input[type=password]").count(), 1)
   await pass.fill(password + "2")
   await submit()
   await see("密码不正确")
+  await gated()
   assert.equal(writes, 3)
-  await pass.fill(password)
-  await submit()
-  await see("已提交")
-  assert.equal(writes, 4)
+  await unlock()
   await see("已连接的 GitHub 账号 owner")
   await click("提交任务")
   await see("已提交")
+  assert.equal(writes, 4)
+  await click("提交任务")
+  await see("已提交")
   assert.equal(writes, 5)
-  assert.equal(await page.locator("dialog[open]").count(), 0)
   await click("节点管理")
+  await click("编辑")
+  await click("锁定")
+  await gated()
+  await unlock()
   await click("编辑")
   await field.fill("Draft")
   head = base
-  await click("锁定")
   await click("保存并发布")
-  await see("解锁并发布")
-  assert.equal(await page.getByLabel("已有 GitHub 令牌").count(), 0)
-  await pass.fill(password)
-  await submit()
   await see("main 已更新")
   assert.equal(writes, 5)
   expired = true
   await click("保存并发布")
+  await gated()
   await see("令牌无效")
-  assert.equal(await field.inputValue(), "Draft")
   await page.setViewportSize({ width: 375, height: 740 })
-  await click("解锁")
   await click("忘记令牌")
   assert.equal(await storage(), "{}")
-  await click("连接 GitHub")
   await page.getByRole("checkbox", { name: "在本机加密保存" }).uncheck()
   expired = false
   key = "ghp_" + randomBytes(18).toString("hex")
@@ -275,16 +320,18 @@ try {
   await submit()
   await see("锁定")
   assert.equal(await storage(), "{}")
-  await click("返回列表")
-  await page.goto(origin + "#jobs")
+  await click("发布任务")
   await click("提交任务")
   await see("已提交")
   assert.equal(writes, 6)
-  await click("锁定")
-  await workflow.waitFor()
   offline = true
-  await page.reload()
+  await click("刷新")
   await see("正在显示缓存")
+  await page.clock.fastForward(901000)
+  await gated()
+  await page.reload()
+  await gated()
+  await page.getByLabel("已有 GitHub 令牌").waitFor()
   publicTest = true
   await page.goto(site + prefix)
   await page.locator("#color-mode").selectOption("dark")
@@ -350,7 +397,7 @@ try {
   await click("关闭")
   await page.goto(site + prefix + "#deploy")
   await page.waitForURL(origin + "#deploy")
-  await see("部署已登记的节点")
+  await gated()
   assert.deepEqual(errors, [])
   console.log("Pages browser tests passed")
 } catch (e) {

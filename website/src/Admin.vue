@@ -26,8 +26,7 @@ import {
 import Deployment from "./Deployment.vue"
 import Editor from "./Editor.vue"
 import { api, ApiError } from "./client"
-import TokenLogin from "./TokenLogin.vue"
-import {pages,actor,authorize,lock,forget,remembered,repository,startSession} from "./pages-session"
+import {pages,actor,lock,forget,remembered,repository} from "./pages-session"
 import { catalog, date, short, endpoint, labels } from "./catalog"
 import { allProjects, projectIDs, read, serialize, type Config, type Kind, type Files } from "./config"
 const tabs = [
@@ -58,7 +57,6 @@ const tab = ref("overview"),
 const { index, nodes: publishedNodes, states, refresh, probe, testing, cancel, result, error } =
   catalog()
 const title = computed(() => tabs.find((t) => t[0] === tab.value)?.[1])
-const useGitHubWorkflow = computed(() => pages && !actor.value && !remembered.value)
 const publishWorkflow = `https://github.com/${repository}/actions/workflows/publish.yml`
 const r2Workflow = "https://github.com/jesongit/planet-data/actions/workflows/distributor-r2.yml"
 const delegatedR2 = (node: Config) =>
@@ -204,7 +202,7 @@ function edit(x?: Config, copy = false) {
           type: "agent",
           endpoints: {},
           priority: 10,
-          projects: [],
+          projects: ["*"],
         }
   window.scrollTo(0, 0)
 }
@@ -283,44 +281,33 @@ function submit() {
     note.value = "已提交 " + r.id + " · Agent 将在下次轮询时检查"
   })
 }
-let cleanup:(()=>void)|undefined
-function login(){
-  if(actor.value){lock();return}
-  execute(async()=>{
-    await authorize("连接")
-    if(!editor.value)await load()
-  })
-}
 function removeToken(){
   if(confirm("仅删除当前浏览器中的令牌？如需撤销，请前往 GitHub 设置。"))forget()
 }
 onMounted(() => {
-  if(pages)cleanup=startSession()
   navigate()
   window.addEventListener("hashchange", navigate)
   execute(load)
 })
 onUnmounted(() => {
-  cleanup?.()
   cancel()
   window.removeEventListener("hashchange", navigate)
 })
 </script>
 <template>
   <div class="admin">
-    <TokenLogin v-if="pages" />
     <div class="workspace">
       <div class="console-heading">
         <div>
           <h1>控制台</h1>
           <p v-if="state" class="repo-info">{{state.repo}} <span>·</span>
             {{state.local?'本地沙箱':'main'}} <code>{{short(state.base)}}</code>
-            <span>·</span> {{pages ? actor || '浏览模式' : state.actor}}
+            <span>·</span> {{pages ? actor : state.actor}}
           </p>
         </div>
         <div class="actions">
           <button v-if="!editor" @click="execute(load)" :disabled="busy"><RefreshCw />刷新</button>
-          <button v-if="pages" :disabled="busy&&!actor" @click="login" :class="{primary:!actor}">{{actor?"锁定":remembered?"解锁":"连接 GitHub"}}</button>
+          <button v-if="pages" @click="lock()">锁定</button>
         </div>
       </div>
       <div class="console-tabs" role="navigation" aria-label="控制台功能">
@@ -598,15 +585,7 @@ onUnmounted(() => {
                     <option value="sync">请求同步</option>
                     <option value="republish">重新发布</option></select
                   >
-                  <a
-                    v-if="useGitHubWorkflow && choice"
-                    class="btn primary"
-                    :href="publishWorkflow"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >到 GitHub 运行 <ArrowUpRight /></a>
                   <button
-                    v-else
                     class="primary"
                     :disabled="busy || !choice"
                     @click="submit"
@@ -615,13 +594,9 @@ onUnmounted(() => {
                   </button>
                 </div>
                 <p v-if="!choice">暂无启用的项目。</p>
-                <p v-else-if="useGitHubWorkflow">
-                  本机未保存授权，可直接用 GitHub 账号运行。打开 Run workflow，选择
-                  <strong>main</strong>，将 action 设为 <code>{{ action }}</code>，
-                  project 填 <code>{{ choice }}</code>，request_id 留空，再确认运行。
-                </p>
                 <p v-else-if="pages">
-                  {{ actor ? "将使用已连接的 GitHub 账号 " + actor + " 提交任务。" : "已保存 GitHub 授权，提交时只需输入本地密码。" }}
+                  将使用已连接的 GitHub 账号 {{ actor }} 提交任务。
+                  <a :href="publishWorkflow" target="_blank" rel="noopener noreferrer">到 GitHub 运行 <ArrowUpRight /></a>
                 </p>
                 <p>
                   中心每 5 分钟检查一次 GitHub 正式版，任务可能排队。需要提前检查时请选择「检查并发布」。Agent 自主轮询。
@@ -691,7 +666,7 @@ onUnmounted(() => {
                 {{ k }}　{{ v ? "已配置" : "缺失" }}
               </p>
               <template v-if="pages">
-                <p>{{actor?"已连接 · "+actor:"浏览模式"}} · {{state.repo}}</p>
+                <p>已连接 · {{actor}} · {{state.repo}}</p>
                 <p>保存配置需要 Contents 读写权限，手动提交任务还需要 Actions 读写权限。</p>
                 <p>刷新或闲置 15 分钟会锁定后台。浏览器仅保存加密后的令牌。</p>
                 <button v-if="remembered" @click="removeToken">忘记令牌</button>

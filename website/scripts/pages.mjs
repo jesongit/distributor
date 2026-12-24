@@ -1,23 +1,7 @@
-import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 const dir = join(process.argv[2] || "dist", "admin")
-const git = (...args) => execFileSync("git", args, { cwd: "..", encoding: "utf8" })
-const base = git("rev-parse", "HEAD").trim()
-const files = {},
-  blobs = {}
-for (const entry of git("ls-tree", "-r", base, "--", "registry").split("\n")) {
-  const match =
-    /^100644 blob ([a-f0-9]{40})\t(registry\/(?:nodes|projects)\/[a-z][a-z0-9-]{0,47}\.yaml)$/.exec(
-      entry,
-    )
-  if (!match) continue
-  const [, id, name] = match
-  files[name] = git("cat-file", "blob", id)
-  blobs[name] = id
-}
-writeFileSync(join(dir, "registry.json"), JSON.stringify({ base, files, blobs }))
 const path = join(dir, "index.html")
 const html = readFileSync(path, "utf8")
 const hashes = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]

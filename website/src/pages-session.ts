@@ -4,14 +4,12 @@ import { seal, unseal } from "./vault"
 export const repository = import.meta.env?.PUBLIC_REPO || "jesongit/distributor"
 export const pages = import.meta.env?.PUBLIC_STATIC_ONLY === "true"
 export const actor = ref("")
-export const promptFor = ref("")
 export const remembered = ref(false)
 export const checking = ref(false)
 export const problem = ref("")
 const slot = "distributor:github:v1:" + repository
 let session: { token: string; controller: AbortController } | undefined
 let attempt: AbortController | undefined
-let pending: ((value: boolean) => void) | undefined
 let timer: number | undefined
 const scope = () => location.origin + ":" + slot
 const read = () => {
@@ -31,17 +29,11 @@ export class ApiError extends Error {
   }
 }
 
-export function dismiss() {
+export function lock() {
   attempt?.abort()
   attempt = undefined
   checking.value = false
-  promptFor.value = ""
   problem.value = ""
-  pending?.(false)
-  pending = undefined
-}
-export function lock() {
-  dismiss()
   clearTimeout(timer)
   session?.controller.abort()
   actor.value = ""
@@ -83,29 +75,23 @@ function onStorage(e: StorageEvent) {
   }
 }
 
-export async function authorize(label: string) {
-  if (session) return
-  if (pending) throw new ApiError("请先完成当前操作", 409)
-  if (!window.isSecureContext || window.self !== window.top)
-    throw new ApiError("请直接在独立 HTTPS 页面打开后台", 403)
-  remembered.value = !!read()
-  problem.value = ""
-  promptFor.value = label
-  const ok = await new Promise<boolean>((resolve) => {
-    pending = resolve
-  })
-  if (!ok) throw new ApiError("操作已取消，未写入仓库", 0)
+export function authorizedSignal() {
+  if (!session || session.controller.signal.aborted) throw new ApiError("请先解锁控制台", 401)
+  return session.controller.signal
 }
 
 export async function connect(token: string, password: string, remember: boolean) {
-  if (!pending || checking.value) return
+  if (session || checking.value) return
+  if (!window.isSecureContext || window.self !== window.top) {
+    problem.value = "请直接在独立 HTTPS 页面打开后台"
+    return
+  }
   checking.value = true
   problem.value = ""
   const controller = (attempt = new AbortController())
   try {
     const saved = remembered.value ? read() : null
-    if (remembered.value && !saved)
-      throw new ApiError("无法读取本机授权，请取消后重新连接", 400)
+    if (remembered.value && !saved) throw new ApiError("无法读取本机授权，请取消后重新连接", 400)
     if (saved) token = await unseal(saved, password, scope())
     if (!/^(?:github_pat_[a-zA-Z0-9_]{30,240}|ghp_[a-zA-Z0-9]{36})$/.test(token))
       throw new ApiError("请核对 GitHub 个人访问令牌是否完整", 400)
@@ -134,9 +120,6 @@ export async function connect(token: string, password: string, remember: boolean
     session = candidate
     actor.value = user.login
     activity()
-    pending?.(true)
-    pending = undefined
-    promptFor.value = ""
   } catch (e) {
     if (!controller.signal.aborted)
       problem.value =
@@ -157,7 +140,7 @@ async function request(
   body: unknown,
   auth?: typeof session,
 ): Promise<any> {
-  if (!auth && method !== "GET") throw new ApiError("请先连接 GitHub", 401)
+  if (!auth) throw new ApiError("请先连接 GitHub", 401)
   let r: Response
   try {
     r = await fetch("https://api.github.com" + path, {
@@ -181,7 +164,10 @@ async function request(
     throw new ApiError("GitHub 请求中断。提交时遇到此提示，请先检查变更记录。", 502)
   }
   if (!r.ok) {
-    if (r.status === 401 && session && session === auth) lock()
+    if (r.status === 401 && session && session === auth) {
+      lock()
+      problem.value = "令牌无效或已过期，请重新连接"
+    }
     throw new ApiError(
       r.status === 401
         ? "令牌无效或已过期，请重新连接"
@@ -202,6 +188,7 @@ async function request(
 
 // Capture the same session for every step of a save. A lock aborts pending calls.
 export function requests() {
+  authorizedSignal()
   const auth = session
   return (path: string, method = "GET", body?: unknown) => {
     if (
