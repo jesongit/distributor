@@ -1,8 +1,32 @@
 # Posase 双栈下载节点
 
-这套配置仅用于已登记的 `main-server`。一台 Linux 服务器、一份数据卷即可服务三个域名。需安装 Docker Engine 和 Compose v2，并能访问 Docker Hub、GitHub 及其 Release 附件。可先启动 Agent 同步，DNS 生效后再启用 HTTPS。
+这套配置仅用于已登记的 `main-server`。一台 Linux 服务器、一份数据卷即可服务三个域名。需安装 Docker Engine，并能访问 Docker Hub、GitHub 及其 Release 附件。可先启动 Agent 同步，DNS 生效后再启用 HTTPS。
 
-如需直接在服务器获取[配置包](https://jesongit.github.io/distributor/posase.zip)，请在空目录执行以下命令。先核对公钥及镜像摘要。
+## 一条命令启动
+
+新装时按下面两种方式任选其一。镜像 `posase/distributor:posase` 已包含本节点的公钥、同步地址、项目和三域名配置。首次运行会自动拉取镜像。无需下载 ZIP、安装 Compose 或另放 YAML 文件。
+
+**已有宿主机反代** 时运行下方命令。三个域名都转发至 `http://127.0.0.1:8080`，由现有反代管理证书。此时容器只启动 Agent。
+
+```sh
+docker run -d --name distributor --restart unless-stopped -v distributor-posase_snapshots:/data -p 127.0.0.1:8080:8080 posase/distributor:posase
+```
+
+**需要自动 HTTPS** 时先按第 1 节设置 DNS 并确认 80、443 空闲和可从公网访问，再运行下方命令。末尾的 `https` 会同时启动 Caddy。证书和下载数据保存在同一个命名卷的不同目录中，请保护卷中的证书私钥。
+
+```sh
+docker run -d --name distributor --restart unless-stopped -v distributor-posase_snapshots:/data -p 80:80 -p 443:443 posase/distributor:posase https
+```
+
+执行 `docker logs --tail 30 distributor` 查看启动日志。等待首次同步完成，再执行 `docker exec distributor /distributor verify --config /config/agent.yaml` 确认 data 和 toolbox 均出现。可用第 3 节的公网命令验收。无需手动更新上游资源。
+
+如果已经运行了 Compose，可以继续使用。迁移前确认卷名，先停止旧 Agent，避免两个实例同时写入。上述命令沿用此目录 Compose 默认的 snapshots 卷。旧 Compose 的 Caddy 证书在单独的卷中，切换到内置 HTTPS 时会重新申请证书。不要删除原有数据卷。
+
+维护者可用 `docker buildx build --platform linux/amd64,linux/arm64 -t posase/distributor:posase deploy/posase` 在仓库根目录构建此专用镜像。通用镜像的 latest 和 v0.1.0 保持原有行为。
+
+## 可选的 Compose 部署
+
+只有选择外置配置时才需要 Compose v2 和以下文件。如需直接在服务器获取[配置包](https://jesongit.github.io/distributor/posase.zip)，请在空目录执行以下命令。先核对公钥及镜像摘要。
 
 ```sh
 curl -fSLO https://jesongit.github.io/distributor/posase.zip
@@ -22,7 +46,7 @@ cat publisher.pub
 
 若使用 Cloudflare，这三个名称选「仅 DNS」灰云，让外部拿到真实地址。该方式会公开服务器 IP。核对现有记录、通配符和代理，不要删除其他服务使用的记录。使用 dig 分别查询三个名称的 A、AAAA，确认没有多余地址。公网 IPv4 和 IPv6 均需允许 TCP 80、443，家庭网络还需处理路由器端口转发或 IPv6 入站规则。8080 只在本机访问。
 
-## 2. 在本目录启动
+## 2. 仅使用 Compose 时在本目录启动
 
 **服务器空闲 80 和 443** 时用内置 Caddy 自动签发和续期证书。DNS 生效后运行
 

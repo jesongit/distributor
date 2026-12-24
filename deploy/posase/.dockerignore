@@ -1,0 +1,4 @@
+**
+!agent.config.yaml
+!Caddyfile
+!entrypoint.sh

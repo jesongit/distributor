@@ -1,0 +1,28 @@
+name: posase-image
+on:
+  workflow_dispatch:
+permissions:
+  packages: write
+jobs:
+  mirror:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      # Promote the exact tested Docker Hub image, including both architectures.
+      SOURCE: docker.io/posase/distributor@sha256:f5eb3b2670693f56601ded6828181cfc88abd5675588fb509dd0d233cb3270d8
+    steps:
+      - name: Check the public node image
+        run: |
+          docker run --rm --network none "$SOURCE" verify --config /config/agent.yaml
+          docker run --rm --network none --entrypoint caddy "$SOURCE" validate --config /etc/caddy/Caddyfile
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y skopeo
+          fi
+      - name: Mirror to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$TOKEN" | skopeo login --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+          trap 'skopeo logout ghcr.io' EXIT
+          skopeo copy --all --preserve-digests "docker://$SOURCE" "docker://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/distributor:posase"

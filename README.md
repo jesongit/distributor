@@ -6,7 +6,13 @@
 
 ## 部署 Agent
 
-已登记的 Posase 服务器可直接使用[三域名部署包](deploy/posase/)，公钥、镜像摘要和项目列表已填好。其他服务器请另选唯一节点 ID，按下方通用流程配置。
+Posase 的 main-server 已有[预配置镜像](deploy/posase/)。DNS 已解析且 TCP 80、443 空闲时，执行以下命令即可同时启动 Agent 和 Caddy。
+
+```sh
+docker run -d --name distributor --restart unless-stopped -v distributor-posase_snapshots:/data -p 80:80 -p 443:443 posase/distributor:posase https
+```
+
+已有宿主机反代时，参阅[只运行 Agent](deploy/posase/#一条命令启动)。其他节点请另选唯一 ID，使用下方通用镜像。
 
 [Docker Hub](https://hub.docker.com/r/posase/distributor) · [服务器部署步骤](docs/QUICKSTART.md) · [中心、密钥和回滚](docs/DEPLOY.md)
 
@@ -15,7 +21,7 @@ docker pull posase/distributor:v0.1.0
 docker run --rm posase/distributor:v0.1.0 version
 ```
 
-Agent 需要一个提供签名清单的 HTTPS 站点、可信发布公钥和项目列表。仅运行镜像不会自动生成业务资源或管理后台。
+通用镜像需要一个提供签名清单的 HTTPS 站点、可信发布公钥和项目列表。仅运行镜像不会自动生成业务资源或管理后台。
 
 ## 本机验收
 

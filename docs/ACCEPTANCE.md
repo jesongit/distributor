@@ -53,6 +53,12 @@
 - Docker Desktop Linux 容器使用独立空卷，先从实际签名目录完成同步，再执行 verify。工具箱 v1.1.8 和资料 data-8 合计 6045 个文件。强制重建容器后节点状态与重建前相同。Caddy 校验通过。
 - 从测试节点下载固定版本的 toolbox.exe 和 data.zip，SHA-256 分别为 `74fde65a44c51c64e2b72b6877f058b2d8ec530326831f7e105ea17d480b5fa0` 和 `00664866f3fcefd673ce66ec3e5de781c962178010e19eeb6a6deab6be60f11c`，与签名清单一致。
 
+## Posase 预配置镜像
+
+Docker Hub 的 `posase/distributor:posase` 双架构清单为 `sha256:f5eb3b2670693f56601ded6828181cfc88abd5675588fb509dd0d233cb3270d8`。默认模式以 UID 10001 从空卷同步两个项目并通过 verify，随后切换至 https 模式复用同一数据卷。测试覆盖本机 IPv4、IPv6 回环和三域名，使用临时本地证书校验 TLS，下载 toolbox.exe 验证摘要，两个模式收到停止信号后均退出。arm64 仅在模拟环境运行了 version。
+
+同一台 Docker Desktop amd64 主机用 docker stats 采样，空卷断网空闲时 Agent 约 6.7 MiB，带 Caddy 约 21.4 MiB。已有 6045 个文件后重启，空闲时分别约 28 至 30 MiB、45 至 46 MiB。首次同步时观察到约 83 MiB。这些都是采样值，不能用于推断并发峰值。
+
 ## 仍需现场验证
 
 尚未部署到用户服务器。需实测公网分流、双栈防火墙、证书、带宽与断网重启。GitHub Pages 提供公开目录，未启用 Cloudflare 管理后台、生产 Access、PAT 或 R2。未在原生 ARM 主机、物理断电或写满场景下验证，wiki 仍待提供转换包。
