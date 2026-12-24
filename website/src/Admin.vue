@@ -61,7 +61,7 @@ const tab = ref("overview"),
 const { index, nodes: publishedNodes, states, refresh, probe, testing, cancel, result, error } =
   catalog()
 const title = computed(() => tabs.find((t) => t[0] === tab.value)?.[1])
-const r2Workflow = "https://github.com/jesongit/planet-data/actions/workflows/sync-r2.yml"
+const r2Workflow = "https://github.com/jesongit/planet-data/actions/workflows/distributor-r2.yml"
 const delegatedR2 = (node: Config) =>
   state.value?.repo === "jesongit/distributor" &&
   node.type === "s3" && node.id === "xdata" && node.target === "xdata"
@@ -612,7 +612,7 @@ onUnmounted(() => {
                 <p v-if="nodes.some(delegatedR2)">
                   Cloudflare R2 每小时检查签名目录。如需立即同步，请在
                   <a :href="r2Workflow" target="_blank" rel="noopener noreferrer">R2 任务 <ArrowUpRight /></a>
-                  中运行 main 分支的 latest 任务。
+                  中选择 main 分支并点击 Run workflow。
                 </p>
               </section>
               <section class="panel">
@@ -732,7 +732,7 @@ onUnmounted(() => {
             <p v-else class="warn">等待签名目录发布此节点或刷新后再试。</p>
           </template>
           <template v-else-if="delegatedR2(drawer)">
-            <p>在这里编辑 R2 分发的项目。保存并发布后，独立任务按小时同步。原有资料和图片地址保持不变。</p>
+            <p>在这里编辑 R2 分发的项目。保存并发布后，独立任务按小时同步到 r2.pid.im。</p>
             <a :href="r2Workflow" target="_blank" rel="noopener noreferrer">查看或运行 R2 任务 <ArrowUpRight /></a>
           </template>
           <pre>{{ serialize(drawer) }}</pre>

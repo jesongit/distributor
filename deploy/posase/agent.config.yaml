@@ -3,11 +3,12 @@ id: main-server
 bundle_repo: jesongit/distributor
 roots:
   - https://raw.githubusercontent.com/jesongit/distributor/dist
-  - https://jesongit.github.io/distributor
+  - https://cdn.pid.im
 keys: ["1F/dBB/QXKyfeOp6SrMnNMTTJ6qXBg2L6SdBTkp8OmQ="]
 hosts:
   - raw.githubusercontent.com
   - jesongit.github.io
+  - cdn.pid.im
   - github.com
   - release-assets.githubusercontent.com
   - objects.githubusercontent.com
@@ -17,7 +18,7 @@ private: false
 data: /data
 listen4: "0.0.0.0:8080"
 listen6: ""
-cors: https://jesongit.github.io
+cors: https://jesongit.github.io,https://cdn.pid.im
 interval_seconds: 300
 max_bytes: 107374182400
 concurrency: 8

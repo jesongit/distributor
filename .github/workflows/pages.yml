@@ -56,7 +56,7 @@ jobs:
         run: npm ci && npm run build && node scripts/pages.mjs
         env:
           PUBLIC_DIST_HOSTS: ${{ vars.DIST_HOSTS }}
-          PUBLIC_BASE: /${{ github.event.repository.name }}/
+          PUBLIC_BASE: ${{ vars.PUBLIC_BASE || format('/{0}/', github.event.repository.name) }}
           PUBLIC_STATIC_ONLY: "true"
           PUBLIC_REPO: ${{ github.repository }}
           PUBLIC_DIST_KEYS: ${{ vars.DIST_PUBLIC_KEYS }}

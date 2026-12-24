@@ -5,7 +5,7 @@ description: 星笺工具箱、游戏资料和图片如何从 Distributor 获取
 
 接入只用公开 HTTPS GET，无需 GitHub 登录、R2 密钥或 Docker。客户端配置一个中心地址，并固定 Distributor 发布公钥。**不要把示例中的 `data-8` 或 `v1.1.8` 写死在代码里。**
 
-[中心项目目录](https://jesongit.github.io/distributor/api/v1/projects.json) · [节点目录](https://jesongit.github.io/distributor/api/v1/nodes.json) · [可运行的 Node.js 示例](https://github.com/jesongit/distributor/blob/main/examples/check-download.mjs)
+[中心项目目录](https://cdn.pid.im/api/v1/projects.json) · [节点目录](https://cdn.pid.im/api/v1/nodes.json) · [可运行的 Node.js 示例](https://github.com/jesongit/distributor/blob/main/examples/check-download.mjs)
 
 ## 先选迁移范围
 
@@ -14,20 +14,22 @@ description: 星笺工具箱、游戏资料和图片如何从 Distributor 获取
 | 工具箱自动更新 | `toolbox` | 先 `update.json`，再 `toolbox.exe` |
 | 游戏资料全量更新 | `data` | 先 `planet-data.json`，再 `index-packages.json`、`data.zip` |
 | 版本历史索引 | `data` | `history.json`，由资料入口中的 `history` 校验 |
-| 单张标准图 | `data` | `images-standard/<分片>/<图片摘要>.webp` |
-| 标准图批量下载 | `data` | `images-standard-<分片>.zip`，分片为 0 到 f |
+| 逐项业务 JSON | `data` | `json/manifest.json`、`json/items/furniture.json` 等 |
+| 三档图片索引 | `data` | `json/assets/images.json` |
+| 单张图片 | `data` | `images-<档位>/<分片>/<图片摘要>.webp` |
+| 分片包 | `data` | `images-<档位>-<分片>.zip`，分片为 0 到 f |
 
-目前只分发标准图。高清图、缩略图、逐项业务 JSON 和历史快照仍可走 [原资料镜像](https://github.com/jesongit/planet-data#维护镜像)。两个接口的文件布局不同，不能全局替换域名。
+档位统一使用 `thumb`（缩略图）、`standard`（标准图）、`hd`（高清图）。同一个文件在自建节点和 R2 使用完全相同的相对路径。
 
 ## 先用三个请求查看实际响应
 
 以 R2 上的工具箱为例。第一步查看节点状态，第二步查看工具箱就绪记录并从 `path` 截取目录，第三步查看文件头。正式客户端还要按下文验签和比对中心目标。Windows PowerShell 可将 `curl` 写成 `curl.exe`。
 
 ```sh
-curl -fsS https://xdata.pid.im/distributor/status.json
-curl -fsS https://xdata.pid.im/distributor/projects/toolbox/latest.json
+curl -fsS https://r2.pid.im/status.json
+curl -fsS https://r2.pid.im/projects/toolbox/latest.json
 # 下方版本号仅用于示例，实际从上一条响应的 path 取得目录
-curl -fsSI https://xdata.pid.im/distributor/projects/toolbox/v1.1.8/toolbox.exe
+curl -fsSI https://r2.pid.im/projects/toolbox/v1.1.8/toolbox.exe
 ```
 
 ## 最小接入流程
@@ -35,7 +37,7 @@ curl -fsSI https://xdata.pid.im/distributor/projects/toolbox/v1.1.8/toolbox.exe
 ### 1. 获取并验签中心目录
 
 ```text
-https://jesongit.github.io/distributor/api/v1/
+https://cdn.pid.im/api/v1/
 ```
 
 相对这个地址读取 `projects.json` 和 `nodes.json`。中心返回签名信封，示意如下。
@@ -60,9 +62,9 @@ https://jesongit.github.io/distributor/api/v1/
 {
   "project": "data",
   "version": "data-8",
-  "revision": 1,
-  "sha256": "d0b28bd755c6c189cc05a0b46022ffbfa6decf002edc726803e9a2f7d9a011ac",
-  "path": "projects/data/data-8/r1.json"
+  "revision": 2,
+  "sha256": "0718b7a644ada8a5998c3e8ab8a2f73ff305f0d3e69ffd894ec3d71a4d3b3318",
+  "path": "projects/data/data-8/r2.json"
 }
 ```
 
@@ -75,13 +77,13 @@ https://jesongit.github.io/distributor/api/v1/
 | 节点 | 入口 | 说明 |
 | --- | --- | --- |
 | main-server | `https://cdn.posase.net` | 自建双栈，另有 `cdn4.posase.net` 与 `cdn6.posase.net` |
-| xdata | `https://xdata.pid.im/distributor` | R2，保留路径前缀 |
+| xdata | `https://r2.pid.im` | R2，根路径直连 |
 
-读取入口下的 [status.json 示例](https://xdata.pid.im/distributor/status.json)。它是普通 JSON。检查 `status.id === node.id`，再逐项比较 `status.projects[id]` 与中心 `latest` 的 `project`、`version`、`revision`、`sha256`、`path`。缺项或不一致就尝试下一入口。也可读取 `projects/{id}/latest.json` 查看单个项目的就绪记录。不要仅凭 HTTP 200、时间戳或 `/healthz` 判定已同步。
+读取入口下的 [status.json 示例](https://r2.pid.im/status.json)。它是普通 JSON。检查 `status.id === node.id`，再逐项比较 `status.projects[id]` 与中心 `latest` 的 `project`、`version`、`revision`、`sha256`、`path`。缺项或不一致就尝试下一入口。也可读取 `projects/{id}/latest.json` 查看单个项目的就绪记录。不要仅凭 HTTP 200、时间戳或 `/healthz` 判定已同步。
 
 ### 3. 锁定清单，构造下载 URL
 
-从 **中心** 请求 `latest.path`，例如 [资料 r1.json](https://jesongit.github.io/distributor/api/v1/projects/data/data-8/r1.json)。用 Distributor 公钥验签，并确认 payload 的 SHA-256 等于 `latest.sha256`，项目、版本、修订号都相符。也可用节点同一版本目录下的 `manifest.json`，执行相同校验。大清单按项目和摘要缓存，摘要未变就复用。
+从 **中心** 请求 `latest.path`，例如 [资料 r2.json](https://cdn.pid.im/api/v1/projects/data/data-8/r2.json)。用 Distributor 公钥验签，并确认 payload 的 SHA-256 等于 `latest.sha256`，项目、版本、修订号都相符。也可用节点同一版本目录下的 `manifest.json`，执行相同校验。大清单按项目和摘要缓存，摘要未变就复用。
 
 在清单中按完整路径查找 `files[]`。下面的函数接收已核验的引用、清单和已批准的 HTTPS 节点地址。版本目录取自 `ref.path`，避免自行转换特殊版本号。
 
@@ -103,7 +105,7 @@ function downloadURL(endpoint, ref, manifest, path) {
 
 ```text
 https://cdn.posase.net/projects/data/data-8/data.zip
-https://xdata.pid.im/distributor/projects/data/data-8/data.zip
+https://r2.pid.im/projects/data/data-8/data.zip
 ```
 
 文件下载到临时位置，按 `file.size` 限制字节数，并对**文件本身**计算 SHA-256 与 `file.sha256` 比较。业务校验全部完成后再原子替换本地版本。
@@ -126,16 +128,28 @@ https://xdata.pid.im/distributor/projects/data/data-8/data.zip
 
 ### 星笺网站和图片
 
-- `planet/scripts/planet/source.mjs` 现有的 `/releases/data-N/manifest.json` 和逐个 JSON 读取流程可继续使用。若要切到分发节点，需要新增 `data.zip` 解包和逐文件校验，不能将分发清单当作业务清单。
-- 标准图从业务图片索引取 `files[原图ID].standard`，例如 `0/…webp`，拼成 `images-standard/0/…webp`，按该路径在分发清单查找。一次读取清单即可批量解析整页图片。
-- `planet/functions/data/[[path]].ts` 仍可给浏览器提供原有同源地址。仅在标准图命中当前清单时尝试新节点，保留原有哈希检查。高清图和缩略图继续走 `https://xdata.pid.im/images/hd/…` 与 `/images/thumb/…`。`planet-toolbox/src-tauri/src/images.rs` 的高清图请求同样保留。
-- 浏览器跨域读取和直接点击下载有区别。当前自建节点的 CORS 允许来源为 `https://jesongit.github.io`，其他站点前端可直接读取 R2 或在原有服务端完成请求。R2 公开 GET、HEAD 使用无凭据请求。桌面原生网络层和服务端不受浏览器 CORS 限制。
+1. `planet/scripts/planet/source.mjs` 在同一版本目录先读 `planet-data.json` 并验签，再取 `json/manifest.json`，核对其原始字节摘要等于 `branches.data.sha256`。不要把分发用的顶层 `manifest.json` 交给业务解析器。
+2. 对业务清单的每个 `files` 键，前置 `json/` 后在分发清单查找。比如 `items/furniture.json` 对应 [家具 JSON](https://r2.pid.im/projects/data/data-8/json/items/furniture.json)。同时比对两份清单的大小和摘要。可按需逐个取用，无需解压整包。
+3. 取 [图片索引](https://r2.pid.im/projects/data/data-8/json/assets/images.json)，按原图 ID 和所选档位查到相对路径。例如 `files[原图ID].hd` 的值为 `0/…webp`，则文件键为 `images-hd/0/…webp`。使用索引给出的分片，不按目标图片摘要重新分片。
+4. 网站的 `planet/functions/data/[[path]].ts` 可保留原有同源接口，将内部请求从 `/data/images/{tier}/{key}` 映射到本版 `images-{tier}/{key}`。工具箱 `images.rs` 同样从该版本的 `images-hd/` 取单图。验证图片字节摘要与文件名和分发清单一致。
+
+```js
+// images 是已校验的 json/assets/images.json。复用上面的 downloadURL。
+function imageURL(endpoint, ref, manifest, images, originalID, tier) {
+  if (!["thumb", "standard", "hd"].includes(tier)) throw Error("未知档位")
+  const key = images.files[originalID]?.[tier]
+  if (!key) throw Error("当前版本没有这张图片")
+  return downloadURL(endpoint, ref, manifest, "images-" + tier + "/" + key)
+}
+```
+
+浏览器跨域读取和直接点击下载有区别。当前自建节点的 CORS 允许来源为 `https://cdn.pid.im`，其他站点前端可直接读取 R2 或在原有服务端完成请求。R2 公开 GET、HEAD 使用无凭据请求。桌面原生网络层和服务端不受浏览器 CORS 限制。
 
 ## 失败与回退
 
 1. 本次下载固定同一个 `latest`。自建入口不可用时尝试就绪的 R2，再尝试当前签名清单中的 GitHub 原始附件。设置有限超时，遇到 429 按 `Retry-After` 退避。不要向下载源发送账号令牌或 Cookie。
 2. 仅当 `file.archive` 缺失时，才可把匹配的 GitHub Releases `sources[]` 当作该文件的直链。限制仓库、HTTPS 主机和重定向目标。浏览器无法跨域读取 GitHub 附件时，可提供直接下载链接。
-3. 存在 `archive` 时，来源指向 ZIP。若回退到该来源，先验证 `archive.size` 和 `archive.sha256`，只读取指定 `archive.member`，限制解压大小，再按单文件大小和摘要校验。标准图也可回退到旧镜像的同一图片并校验摘要。
+3. 存在 `archive` 时，来源指向 ZIP。若回退到该来源，先验证 `archive.size` 和 `archive.sha256`，只读取指定 `archive.member`，限制解压大小，再按单文件大小和摘要校验。
 4. 断点续传应检查 206 和 `Content-Range`。返回 200 时从头写入。跨节点续传前确认目标摘要和大小相同，最终仍要校验完整文件。
 5. 所有来源失败、版本切换导致 404 或验签失败时，保留上一次已验证版本。重新读取目录后按新的完整版本重试，不拼接不同版本的数据。
 
@@ -150,6 +164,6 @@ node examples/check-download.mjs main-server data
 node examples/check-download.mjs xdata data
 ```
 
-[查看完整示例](https://github.com/jesongit/distributor/blob/main/examples/check-download.mjs) · [协议字段与响应](https://github.com/jesongit/distributor/blob/main/docs/PROTOCOL.md) · [网页节点检查](https://jesongit.github.io/distributor/)
+[查看完整示例](https://github.com/jesongit/distributor/blob/main/examples/check-download.mjs) · [协议字段与响应](https://github.com/jesongit/distributor/blob/main/docs/PROTOCOL.md) · [网页节点检查](https://cdn.pid.im/)
 
 同一版本的同一文件在两个节点应得到相同大小和 SHA-256。上线前再模拟节点超时、清单修订不符、文件截断和旧版本已清理，确认回退及本地缓存保护生效。

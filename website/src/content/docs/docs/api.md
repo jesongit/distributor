@@ -7,14 +7,14 @@ title: 静态 API
 
 节点路径相对于 nodes.json 中登记的完整入口地址。先请求 `status.json`，确认节点 ID、项目、版本、修订号和清单摘要与中心一致，再下载 `projects/{id}/{版本目录}/{path}`。资源允许 HEAD 和 Range，静态入口每次重验。405 表示方法未允许，404 表示路径不存在，416 表示区间无效，429 请降低并发。
 
-R2 的入口是 `https://xdata.pid.im/distributor`，拼接相对路径时保留 `/distributor`。原有 `https://xdata.pid.im/planet-data.json` 继续服务旧客户端。静态节点可通过状态、清单和文件检测，健康检查 `/healthz` 仅供 Agent 使用。
+中心为 `https://cdn.pid.im/api/v1/`。R2 根地址是 `https://r2.pid.im`，自建节点是 `https://cdn.posase.net`。两端都支持 `json/` 和 `images-thumb/`、`images-standard/`、`images-hd/`。`xdata.pid.im` 由 planet-data 独立维护。
 
 ```sh
 curl https://dist.example.com/api/v1/projects.json
 curl https://v4.example.com/status.json
 curl -r 0-31 https://v4.example.com/projects/demo/r2/catalog.json
-curl -fsS https://xdata.pid.im/distributor/status.json
-curl -fsS https://xdata.pid.im/distributor/projects/data/latest.json
+curl -fsS https://r2.pid.im/status.json
+curl -fsS https://r2.pid.im/projects/data/latest.json
 ```
 
 浏览器主动检测需要节点允许官网跨域访问。无法检测时可从命令行核验，完整示例参见仓库 docs/PROTOCOL.md。

@@ -94,6 +94,7 @@ export function command(
     "-e DIST_NODE=" + node.id,
   ]
   if (pub) args.push("-e DIST_PUBLIC_KEY=" + pub)
+  if (repo === "jesongit/distributor") args.push("-e DIST_SITE=cdn.pid.im")
   if (https) args.push("-e DIST_HTTPS=true")
   if (accelerate) args.push("-e DIST_GITHUB_PROXY=https://gh.pid.im")
   for (const f of settings) {

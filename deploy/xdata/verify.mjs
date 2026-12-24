@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash, createPublicKey, verify } from 'node:crypto'
 
-const site = 'https://jesongit.github.io/distributor/api/v1/'
+const site = 'https://cdn.pid.im/api/v1/'
 const origin = new URL(site).origin
 const key = createPublicKey({
   format: 'der', type: 'spki',
@@ -56,7 +56,7 @@ for (const [id, file] of [['data', 'data.zip'], ['toolbox', 'toolbox.exe']]) {
     assert.equal(bytes.length, f.size)
     assert.equal(hash(bytes), f.sha256)
     const headers = get(url, '-I').toString()
-    assert.match(headers, /^access-control-allow-origin:\s*(\*|https:\/\/jesongit\.github\.io)\s*$/im)
+    assert.match(headers, /^access-control-allow-origin:\s*(\*|https:\/\/cdn\.pid\.im)\s*$/im)
     assert.equal(Number(headers.match(/^content-length:\s*(\d+)/im)?.[1]), f.size)
     const ranged = get(url, '-r', '0-63', '-w', '%{http_code}')
     assert.equal(ranged.subarray(-3).toString(), '206')
