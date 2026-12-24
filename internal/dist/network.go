@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -106,4 +107,42 @@ func (p Policy) Read(u string) ([]byte, error) {
 		return nil, errors.New("元数据过大")
 	}
 	return b, e
+}
+
+// IP literals are allowed only for advertised Agent endpoints. Upstream
+// downloads, redirects, signing roots and object storage keep their own policy.
+func (p Policy) nodeEndpoint(kind, family, raw string) error {
+	if p.Allow(raw) == nil {
+		return nil
+	}
+	u, e := url.Parse(raw)
+	if e != nil || kind != "agent" || u.Scheme != "http" && u.Scheme != "https" || u.User != nil ||
+		u.Path != "" && u.Path != "/" || u.RawPath != "" || strings.ContainsAny(raw, "?#\\") || strings.HasSuffix(u.Host, ":") {
+		return denied
+	}
+	ip, e := netip.ParseAddr(u.Hostname())
+	if e != nil || ip.Zone() != "" || ip.Is4In6() || !ip.IsGlobalUnicast() || ip.IsPrivate() || !slices.Contains(p.Hosts, ip.String()) {
+		return denied
+	}
+	if ip.Is4() && family != "ipv4" || ip.Is6() && family != "ipv6" {
+		return denied
+	}
+	if ip.Is4() && strings.HasPrefix(u.Host, "[") || ip.Is6() && !strings.HasPrefix(u.Host, "[") {
+		return denied
+	}
+	if ip.Is6() && !netip.MustParsePrefix("2000::/3").Contains(ip) {
+		return denied
+	}
+	for _, s := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4", "2001:db8::/32", "2001::/32", "2002::/16", "3fff::/20"} {
+		if netip.MustParsePrefix(s).Contains(ip) {
+			return denied
+		}
+	}
+	if u.Port() != "" {
+		port, e := strconv.Atoi(u.Port())
+		if e != nil || port < 1 || port > 65535 {
+			return denied
+		}
+	}
+	return nil
 }

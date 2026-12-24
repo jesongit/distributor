@@ -276,8 +276,8 @@ func Load(root string, p Policy) (Registry, error) {
 						return r, errors.New("项目未登记 " + id)
 					}
 				}
-				for _, u := range n.Endpoints {
-					if e = p.Allow(u); e != nil {
+				for family, u := range n.Endpoints {
+					if e = p.nodeEndpoint(n.Type, family, u); e != nil {
 						return r, e
 					}
 				}

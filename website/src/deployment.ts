@@ -50,6 +50,7 @@ export function command(
   port: number,
   pub: string,
   overrides: Config = {},
+  direct = false,
 ) {
   if (
     !/^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9._-]{1,100}$/.test(
@@ -65,6 +66,7 @@ export function command(
     typeof node.id !== "string"
   )
     throw Error("请选择已发布且启用的 Agent 节点")
+  if (https && direct) throw Error("直连与内置 HTTPS 不能同时启用")
   if (pub && !/^[a-zA-Z0-9+/]{43}=$/.test(pub)) throw Error("公钥格式错误")
   if (!https && (!Number.isInteger(port) || port < 1 || port > 65535))
     throw Error("端口范围为 1 至 65535")
@@ -84,7 +86,9 @@ export function command(
     "docker run -d --name " + name,
     "--restart unless-stopped",
     "-v " + name + "-data:/data",
-    https ? "-p 80:80 -p 443:443" : "-p 127.0.0.1:" + port + ":8080",
+    https
+      ? "-p 80:80 -p 443:443"
+      : (direct ? "-p " : "-p 127.0.0.1:") + port + ":8080",
     "-e DIST_REPO=" + repo,
     "-e DIST_NODE=" + node.id,
   ]

@@ -357,6 +357,7 @@ async function save(confirm = false) {
               <option value="http">HTTP</option>
             </select></label
           >
+          <p v-if="model.type==='agent'">无域名可用公网 IP，IPv4 填 http://公网IPv4:8080，IPv6 填 http://[公网IPv6]:8080，双栈栏留空。IP 须预先加入批准主机。明文 HTTP 仅适合非敏感公开文件。</p>
           <label v-for="k in ['ipv4', 'ipv6', 'dual']"
             >{{ k === "dual" ? "双栈" : k.toUpperCase()
             }}<input

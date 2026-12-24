@@ -6,6 +6,16 @@
 
 ## 部署 Agent
 
+推荐使用[部署命令生成器](https://jesongit.github.io/distributor/#deploy)。选择已发布的 Agent 和访问方式，一键复制命令到服务器。只需 Docker，不用下载 YAML。其他仓库的接入方式和本机限制见[仓库模式](docs/QUICKSTART.md#仓库模式)。
+
+公网 IP 直连示例会对外开放 TCP 8080，适合公开文件。HTTP 无传输加密。服务器上已有同一节点时请先阅读迁移说明。
+
+```sh
+docker run -d --name distributor-main-server --restart unless-stopped -v distributor-main-server-data:/data -p 8080:8080 -e DIST_REPO=jesongit/distributor -e DIST_NODE=main-server posase/distributor:repo
+```
+
+## 原有 Posase 与手动配置
+
 Posase 的 main-server 已有[预配置镜像](deploy/posase/)。DNS 已解析且 TCP 80、443 空闲时，执行以下命令即可同时启动 Agent 和 Caddy。
 
 ```sh
@@ -21,7 +31,7 @@ docker pull posase/distributor:v0.1.0
 docker run --rm posase/distributor:v0.1.0 version
 ```
 
-通用镜像需要一个提供签名清单的 HTTPS 站点、可信发布公钥和项目列表。仅运行镜像不会自动生成业务资源或管理后台。
+v0.1.0 手动配置模式需要一个提供签名清单的 HTTPS 站点、可信发布公钥和项目列表。仅运行镜像不会自动生成业务资源或管理后台。
 
 ## 本机验收
 

@@ -58,7 +58,7 @@ func repoConfig(o RepositoryOptions) (Config, error) {
 		}
 		hosts = append(hosts, h)
 	}
-	return Config{ID: o.Node, Roots: []string{"https://raw.githubusercontent.com/" + o.Repo + "/dist", pages}, Hosts: hosts, Data: o.Data, Listen4: "0.0.0.0:8080", CORS: "https://" + site}, nil
+	return Config{ID: o.Node, Roots: []string{"https://raw.githubusercontent.com/" + o.Repo + "/dist", pages}, Hosts: hosts, Data: o.Data, Listen4: "0.0.0.0:8080", Listen6: "[::]:8080", CORS: "https://" + site}, nil
 }
 
 // Local overrides replace the signed defaults. Local caps always win.

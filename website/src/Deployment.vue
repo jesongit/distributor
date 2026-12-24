@@ -6,8 +6,12 @@ import type { Config } from "./config"
 import { command, settings } from "./deployment"
 
 const props = defineProps<{ repo: string; node: Config; local?: boolean }>()
-const https = ref(false),
-  port = ref(8080),
+const directAddress = Object.values(props.node.endpoints)
+  .map(String)
+  .find((u) => u.startsWith("http://") && !u.startsWith("http://127."))
+const registeredPort = directAddress ? Number(new URL(directAddress).port || 80) : 8080
+const mode = ref(directAddress ? "direct" : "proxy"),
+  port = ref(registeredPort),
   message = ref("")
 const overrides = ref<Config>({})
 const keys = (import.meta.env.PUBLIC_DIST_KEYS || "").trim().split(/\s+/)
@@ -18,10 +22,11 @@ const result = computed(() => {
       text: command(
         props.repo,
         props.node,
-        https.value,
+        mode.value === "https",
         port.value,
         pub,
         overrides.value,
+        mode.value === "direct",
       ),
     }
   } catch (e) {
@@ -38,13 +43,14 @@ watch(result, () => {
     <p>{{ repo }} · {{ node.id }}</p>
     <p v-if="local" class="warn">本地演示命令，测试仓库未发布到 GitHub。</p>
     <label
-      >HTTPS 方式
-      <select v-model="https">
-        <option :value="false">已有反向代理</option>
-        <option :value="true">内置 Caddy 自动签发</option>
+      >访问方式
+      <select v-model="mode">
+        <option value="proxy">已有反向代理</option>
+        <option value="direct">公网 IP 直连（HTTP）</option>
+        <option value="https">内置 Caddy 自动签发</option>
       </select>
     </label>
-    <p v-if="https">
+    <p v-if="mode === 'https'">
       先将 {{ Object.values(node.endpoints).join("、") }} 解析到服务器，确保 TCP
       80、443 空闲并对外开放。
     </p>
@@ -52,7 +58,24 @@ watch(result, () => {
       <label
         >本机端口<input type="number" min="1" max="65535" v-model.number="port"
       /></label>
-      <p>宿主机反代转发至 http://127.0.0.1:{{ port }}</p>
+      <template v-if="mode === 'direct'">
+        <p class="warn">
+          将公开服务器 {{ port }} 端口，无需域名或证书。HTTP
+          全程明文，请仅用于公开文件，下载后核对签名或摘要。
+        </p>
+        <p>
+          公网访问使用 http://公网IPv4:{{ port }} 或 http://[公网IPv6]:{{
+            port
+          }}。请按需放行防火墙。HTTPS 页面可能拦截检测和下载。
+        </p>
+        <p v-if="!directAddress">
+          这只改变启动命令。公开目录仍沿用已登记的地址，修改入口需另行发布。
+        </p>
+        <p v-else-if="registeredPort !== port">
+          当前端口与已登记地址不同，请核对外部转发规则。
+        </p>
+      </template>
+      <p v-else>宿主机反代转发至 http://127.0.0.1:{{ port }}</p>
     </template>
     <details>
       <summary>本机覆盖参数（选填）</summary>

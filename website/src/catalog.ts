@@ -60,6 +60,10 @@ export function catalog() {
         while (queue.length && !control.signal.aborted) {
           const u = queue.pop()!,
             url = u.replace(/\/$/, "") + "/status.json"
+          if (location.protocol === "https:" && url.startsWith("http:")) {
+            states.value[u] = {error: "HTTPS 页面无法检测 HTTP 入口，请用 curl 验证"}
+            continue
+          }
           const signal = AbortSignal.any([
             control.signal,
             AbortSignal.timeout(5000),

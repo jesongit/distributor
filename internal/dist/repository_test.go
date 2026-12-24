@@ -38,6 +38,9 @@ func TestRepositoryRegistration(t *testing.T) {
 	c = sign(reg, 1)
 	a, e := openRepository(opts, read, lookup)
 	must(t, e)
+	if a.Listen6 != "[::]:8080" || a.Listen4 != "0.0.0.0:8080" {
+		t.Fatal("missing dual-stack listeners")
+	}
 	if a.Total != 40000000 || a.MaxBytes != 100<<30 || a.Interval != 100 || a.Concurrency != 6 || !slices.Equal(a.Projects, reg.Projects) || <-a.Domains() != "download.example.com" {
 		t.Fatal(a.Config)
 	}
@@ -101,5 +104,22 @@ func TestRepositoryInputAndLimits(t *testing.T) {
 	env["DIST_CONCURRENCY"] = "0"
 	if o.ReadLimits(get) == nil {
 		t.Fatal("zero concurrency")
+	}
+}
+
+func TestDirectEndpoints(t *testing.T) {
+	p := Policy{Hosts: []string{"1.1.1.1", "2606:4700:4700::1111", "127.0.0.1", "169.254.169.254", "::1", "10.0.0.1", "192.0.2.1", "100.64.0.1", "2001:db8::1"}}
+	for family, raw := range map[string]string{"ipv4": "http://1.1.1.1:8080", "ipv6": "http://[2606:4700:4700::1111]:8080"} {
+		must(t, p.nodeEndpoint("agent", family, raw))
+		if p.Allow(raw) == nil || p.nodeEndpoint("http", family, raw) == nil || p.nodeEndpoint("agent", "dual", raw) == nil {
+			t.Fatal(raw)
+		}
+	}
+	for _, address := range []string{"127.0.0.1", "169.254.169.254", "10.0.0.1", "192.0.2.1", "100.64.0.1", "[::1]", "[2001:db8::1]", "1.1.1.1:0", "user@1.1.1.1", "1.1.1.1:80000", "1.1.1.1/path", "8.8.8.8"} {
+		for _, family := range []string{"ipv4", "ipv6"} {
+			if p.nodeEndpoint("agent", family, "http://"+address) == nil {
+				t.Fatal(address)
+			}
+		}
 	}
 }

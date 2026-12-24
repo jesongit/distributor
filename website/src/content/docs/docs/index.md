@@ -19,4 +19,6 @@ title: 快速上手
 
 ## IPv4 与 IPv6
 
+不使用域名时，可选择公网 IP 直连，按实际端口放行 TCP。IPv6 地址需加方括号。HTTP 未加密，HTTPS 页面可能无法探测或下载，请在终端中用 curl 校验。
+
 双栈域名同时设置 A 和 AAAA。IPv4 域名只设置 A，IPv6 域名只设置 AAAA，分别放通 TCP 443。参考 deploy/Caddyfile 将两个域名转发到 127.0.0.1:8080。动态 IPv6 使用外部 DDNS。分别从独立外网执行 curl -4 与 curl -6 验证。双栈连通不能证明 IPv6 连通。

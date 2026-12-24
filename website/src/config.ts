@@ -37,6 +37,16 @@ function safe(s: string) {
       )
   )
 }
+function publicAddress(host: string) {
+  if (host.includes(":")) {
+    return /^[23][0-9a-f]{3}:/.test(host) && !/^(2001:(db8|0):|2001::|2002:|3fff:)/.test(host)
+  }
+  const [a,b,c]=host.split(".").map(Number)
+  return a>0 && a<224 && a!==10 && a!==127 && !(a===169 && b===254) &&
+    !(a===100 && b>=64 && b<128) && !(a===172 && b>=16 && b<32) &&
+    !(a===192 && (b===168 || b===0 && (c===0 || c===2))) &&
+    !(a===198 && (b===18 || b===19 || b===51 && c===100)) && !(a===203 && b===0 && c===113)
+}
 export function validate(
   kind: Kind,
   x: Config,
@@ -56,18 +66,24 @@ export function validate(
   if (!validID(x.id) || (x.enabled && x.archived))
     throw Error("ID 或归档状态无效")
   const source = x.source
-  const urls: string[] =
-    kind === "nodes"
-      ? Object.values(x.endpoints)
-      : source.url
-        ? [source.url]
-        : []
-  for (const raw of urls) {
+  const urls: [string,string][] = kind==="nodes" ? Object.entries(x.endpoints)
+    : source.url ? [["source",source.url]] : []
+  for (const [family,raw] of urls) {
     let u: URL
     try {
       u = new URL(raw)
     } catch {
       throw Error("地址无效")
+    }
+    const is6 = u.hostname.startsWith("[")
+    const address = is6 ? u.hostname.slice(1,-1) : u.hostname
+    const ip = is6 || /^\d+\.\d+\.\d+\.\d+$/.test(address)
+    if (ip && !(local && address==="127.0.0.1" && u.protocol==="http:")) {
+      if(kind!=="nodes" || x.type!=="agent" || family!==(is6?"ipv6":"ipv4") ||
+        !hosts.includes(address) || !publicAddress(address) || u.port==="0" ||
+        !/^https?:\/\/(?:\[[a-fA-F0-9:]+\]|\d+\.\d+\.\d+\.\d+)(?::\d+)?\/?$/.test(raw))
+        throw Error("请使用已批准的公网 IP，分别填写 IPv4 和 IPv6 入口")
+      continue
     }
     if (
       !hosts.includes(u.hostname) ||

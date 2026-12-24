@@ -62,3 +62,62 @@ test("服务器默认值仅允许已知的数字字段和 Agent 节点", () => {
     ),
   )
 })
+
+test("IP 直连仅对预先批准的 Agent 公网地址开放", () => {
+  const hosts = [
+    "1.1.1.1",
+    "2606:4700:4700::1111",
+    "127.0.0.1",
+    "10.0.0.1",
+    "::1",
+    "169.254.169.254",
+  ]
+  const endpoints = {
+    ipv4: "http://1.1.1.1:8080",
+    ipv6: "http://[2606:4700:4700::1111]:8080",
+  }
+  validate("nodes", { ...node, endpoints }, hosts)
+  const direct = command(
+    repo,
+    { ...node, endpoints },
+    false,
+    8091,
+    pub,
+    {},
+    true,
+  )
+  assert.match(direct, /-p 8091:8080 /)
+  assert.ok(!direct.includes("DIST_HTTPS"))
+  for (const ipv4 of [
+    "http://127.0.0.1",
+    "http://10.0.0.1",
+    "http://169.254.169.254",
+    "http://1.1.1.1/path",
+    "http://8.8.8.8",
+    endpoints.ipv6,
+  ])
+    assert.throws(() =>
+      validate("nodes", { ...node, endpoints: { ipv4 } }, hosts),
+    )
+  assert.throws(() =>
+    validate("nodes", { ...node, endpoints: { ipv6: "http://[::1]" } }, hosts),
+  )
+  assert.throws(() =>
+    validate(
+      "projects",
+      {
+        id: "test",
+        enabled: true,
+        name: "test",
+        source: {
+          type: "http",
+          version: "a",
+          url: endpoints.ipv4,
+          path: "test",
+          sha256: "a".repeat(64),
+        },
+      },
+      hosts,
+    ),
+  )
+})

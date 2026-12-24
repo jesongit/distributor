@@ -59,6 +59,12 @@ Docker Hub 的 `posase/distributor:posase` 双架构清单为 `sha256:f5eb3b2670
 
 同一台 Docker Desktop amd64 主机用 docker stats 采样，空卷断网空闲时 Agent 约 6.7 MiB，带 Caddy 约 21.4 MiB。已有 6045 个文件后重启，空闲时分别约 28 至 30 MiB、45 至 46 MiB。首次同步时观察到约 83 MiB。这些都是采样值，不能用于推断并发峰值。
 
+## 通用仓库模式与 IP 直连
+
+Docker Hub 和 GHCR 的 repo 镜像索引为 `sha256:0c19e81930f875136447af20baa7d195270b0a9042d62cfff0015eebce5d975c`。测试使用已登记的 main-server，自动读取签名目录、验证项目并在断网恢复后拒绝复用卷切换仓库。双栈回环端口映射实测 IPv4 和 IPv6 均能读取状态，下载的工具箱 SHA-256 相同且与签名清单一致。HTTPS 模式在隔离网络中验证了 Caddy 加载三个域名和进程退出，未向公网申请证书。
+
+后台浏览器测试覆盖端口与并发覆盖、HTTP 直连、剪贴板读取校验、登记节点时编辑默认值并创建和合并配置 PR。另有拒绝非法输入、未登记节点、错误公钥、回退和伪造缓存的测试。
+
 ## 仍需现场验证
 
 尚未部署到用户服务器。需实测公网分流、双栈防火墙、证书、带宽与断网重启。GitHub Pages 提供公开目录，未启用 Cloudflare 管理后台、生产 Access、PAT 或 R2。未在原生 ARM 主机、物理断电或写满场景下验证，wiki 仍待提供转换包。
