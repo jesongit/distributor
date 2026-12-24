@@ -58,3 +58,11 @@ DIST_TARGETS 是仅发布进程可见的 JSON，键为节点 target 别名，值
 5. Cloudflare Functions 服务端的 GH_TOKEN 使用单仓库细粒度 PAT。限制 Contents、Pull requests、Actions 为读写，Checks、Metadata 为只读，禁止 Workflows 写权限和分支规则绕过。只授权指定服务账号并定期轮换。PAT 也用于绑定系统分支和变更树，轮换后旧 PR 的管理接口校验会失败，先处理在途 PR，旧历史可在 GitHub 核对后重新建立配置 PR。
 
 相关服务说明见 [Pages 路由](https://developers.cloudflare.com/pages/functions/routing/)、[Bindings](https://developers.cloudflare.com/pages/functions/bindings/)、[Access JWT](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)、[工作流接口](https://docs.github.com/en/rest/actions/workflows)、[PR 接口](https://docs.github.com/en/rest/pulls/pulls) 与 [Docker 多平台构建](https://docs.docker.com/build/building/multi-platform/)。
+
+## 自动分发
+
+1. [检查上游版本](https://github.com/jesongit/distributor/actions/workflows/poll.yml) 每 5 分钟计划检查一次已启用的 GitHub Release 项目。GitHub Actions 可能延迟执行。它先用 `DIST_PUBLIC_KEYS` 验证 dist 分支的项目目录，再比对正式版标签。指定 `source.tag` 的项目遵循固定标签。仅使用工作流自带的 `GITHUB_TOKEN`，权限为 Contents 读取和 Actions 写入。
+2. 没有变化时无需下载附件或构建。一个项目变化时仅提交该项目。多个项目同时变化时合并为一次全量检查。上游请求失败会标记该轮异常，其他项目仍能提交。HTTP 和外部清单来源保留每 3 小时检查一次的计划。若在同一标签下补充附件，可从[后台](https://cdn.pid.im/admin/#jobs)执行「检查并发布」。已发布文件的内容仍不可覆盖。
+3. [发布工作流](https://github.com/jesongit/distributor/actions/workflows/publish.yml) 验证上游、生成签名快照和节点同步包。官网自动更新，Agent 继续自主拉取。对于已委托给独立任务的 R2 节点，仅在产生发布或明确请求同步、重新发布后才尝试通知。
+4. 即时通知只需在 Distributor 配置一次。在 [GitHub 创建细粒度令牌](https://github.com/settings/personal-access-tokens/new?name=Distributor-R2&target_name=jesongit&actions=write)，仓库只选 `jesongit/planet-data`，Actions 选 Read and write。将其保存为 [Distributor Actions Secret](https://github.com/jesongit/distributor/settings/secrets/actions/new) `DIST_R2_TOKEN`。不要把令牌填入公开配置、Docker 参数或上游仓库。适用权限见 [GitHub workflow dispatch](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event)。
+5. 未授权或授权过期时，发布日志会提示警告，[R2 独立任务](https://github.com/jesongit/planet-data/actions/workflows/distributor-r2.yml) 仍按每小时第 47 分钟的计划检查。通知成功只代表任务已提交，实际就绪版本以 [R2 状态](https://r2.pid.im/status.json) 为准。旧版 xdata 的工作流独立运行。

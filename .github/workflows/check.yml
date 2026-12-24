@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {persist-credentials: false}
       - run: python3 -m unittest discover -b -s deploy/xdata
+      - run: /usr/bin/python3 -m unittest discover -b -s deploy
   validate:
     if: github.ref != 'refs/heads/dist'
     runs-on: ubuntu-latest

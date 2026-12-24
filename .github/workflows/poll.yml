@@ -1,0 +1,31 @@
+name: 检查上游版本
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: poll-${{ github.event.schedule || 'manual' }}
+  cancel-in-progress: false
+jobs:
+  poll:
+    if: github.ref == 'refs/heads/main' && vars.DIST_PUBLIC_KEYS != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            registry/projects
+            deploy/poll.py
+          sparse-checkout-cone-mode: false
+      - name: Verify signed index and compare release tags
+        run: /usr/bin/python3 deploy/poll.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIST_PUBLIC_KEYS: ${{ vars.DIST_PUBLIC_KEYS }}
+          SLOW: ${{ github.event.schedule == '23 */3 * * *' }}

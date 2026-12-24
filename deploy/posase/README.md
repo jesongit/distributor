@@ -89,7 +89,7 @@ curl -6fsS https://cdn6.posase.net/status.json
 | data、max_bytes | /data 对应 snapshots 持久卷。预算 100 GiB，不会预分配，超限时检查可用空间和日志 |
 | listen4、listen6 | 容器内部用 IPv4 监听 8080。由反向代理接收公网双栈请求 |
 | cors | 允许公开目录所在的浏览器来源读取节点状态 |
-| interval_seconds | 每轮结束后等待约 5 至 6 分钟再检查。中心约每 3 小时检查一次上游 |
+| interval_seconds | 每轮结束后等待约 5 至 6 分钟再检查。中心每 5 分钟计划检查一次 GitHub 正式版，可能因排队延后 |
 | concurrency | 同步文件与下载请求各最多并行 8 个 |
 | request_bps、total_bps | 单次下载上限 50 Mbps，合计 150 Mbps。可按服务器出口调整，单位为 bit/s |
 

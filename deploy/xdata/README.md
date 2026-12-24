@@ -13,7 +13,7 @@
 
 [旧版同步任务](https://github.com/jesongit/planet-data/actions/workflows/sync-r2.yml) 由 `planet-data` 自行维护，继续发布 `xdata.pid.im` 的 `/planet-data.json`、`/releases/` 和 `/images/`。
 
-[新节点任务](https://github.com/jesongit/planet-data/blob/main/.github/workflows/distributor-r2.yml) 每小时第 47 分钟计划执行一次。它在 `planet-data` 的 `xdata` 环境内签出固定提交的 Distributor，调用本目录的组合操作。程序从 [dist 分支](https://github.com/jesongit/distributor/tree/dist/api/v1) 读取签名数据，校验后同步 `/projects/` 并发布 `/status.json`。定时检查会跳过已就绪的相同版本。需要立即执行时，在同步任务页面选择 **Run workflow**，使用 `main`，无需填写参数。
+[新节点任务](https://github.com/jesongit/planet-data/blob/main/.github/workflows/distributor-r2.yml) 每小时第 47 分钟计划执行一次。配置 [DIST_R2_TOKEN](../../docs/DEPLOY.md#自动分发) 后，Distributor 发布成功还会主动触发此任务。它在 `planet-data` 的 `xdata` 环境内签出固定提交的 Distributor，调用本目录的组合操作。程序从 [dist 分支](https://github.com/jesongit/distributor/tree/dist/api/v1) 读取签名数据，校验后同步 `/projects/` 并发布 `/status.json`。定时检查会跳过已就绪的相同版本。需要立即执行时，在同步任务页面选择 **Run workflow**，使用 `main`，无需填写参数。
 
 两个域名共用公开桶 `planet-data`，按对象路径区分写入范围。两个域名均可能读取同一对象，域名不提供存储隔离。早期试用的 `/distributor/` 前缀已停止更新。新程序无需 Worker。
 

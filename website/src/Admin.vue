@@ -607,10 +607,10 @@ onUnmounted(() => {
                   </button>
                 </div>
                 <p>
-                  任务在 main 运行。同步会刷新中心入口并推送直接管理的存储节点。Agent 自主轮询。
+                  中心每 5 分钟检查一次 GitHub 正式版，任务可能排队。需要提前检查时请选择「检查并发布」。Agent 自主轮询。
                 </p>
                 <p v-if="nodes.some(delegatedR2)">
-                  Cloudflare R2 每小时检查签名目录。如需立即同步，请在
+                  配置跨仓库授权后，发布成功会通知 R2 同步。R2 也会每小时检查一次。如需手动执行，请在
                   <a :href="r2Workflow" target="_blank" rel="noopener noreferrer">R2 任务 <ArrowUpRight /></a>
                   中选择 main 分支并点击 Run workflow。
                 </p>
@@ -732,7 +732,7 @@ onUnmounted(() => {
             <p v-else class="warn">等待签名目录发布此节点或刷新后再试。</p>
           </template>
           <template v-else-if="delegatedR2(drawer)">
-            <p>在这里编辑 R2 分发的项目。保存并发布后，独立任务按小时同步到 r2.pid.im。</p>
+            <p>在这里编辑 R2 分发的项目。配置跨仓库授权后，发布成功会通知 r2.pid.im 同步。每小时也会自动检查。</p>
             <a :href="r2Workflow" target="_blank" rel="noopener noreferrer">查看或运行 R2 任务 <ArrowUpRight /></a>
           </template>
           <pre>{{ serialize(drawer) }}</pre>

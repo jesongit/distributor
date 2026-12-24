@@ -10,6 +10,10 @@
 
 保存会直接提交到 main，自动触发发布。在「发布任务」查看结果，在「变更记录」预览恢复。已发布的节点可以直接复制部署命令。详细权限和注意事项见[发布环境](docs/DEPLOY.md#发布环境)。
 
+## 自动更新
+
+[检查上游版本](https://github.com/jesongit/distributor/actions/workflows/poll.yml) 每 5 分钟计划运行一次。GitHub 正式版标签发生变化时，中心自动检查并发布。上游无需增加工作流。要提前检查某个项目，可在[发布任务](https://cdn.pid.im/admin/#jobs)中选择「检查并发布」。自建节点按自身间隔拉取，R2 支持发布后触发和每小时检查。详见[自动分发配置](docs/DEPLOY.md#自动分发)。
+
 ## 下载和保留版本
 
 接入自己的项目时，请看[项目下载接入指南](https://cdn.pid.im/docs/integration/)和[独立联调示例](examples/check-download.mjs)。指南包含当前项目的路径映射、分发与业务签名、节点回退和旧客户端兼容范围。
