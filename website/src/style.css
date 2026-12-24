@@ -58,8 +58,6 @@ button,
 .btn,
 .actions,
 .title,
-.bar,
-nav,
 .brand,
 .tile,
 .badge,
@@ -131,7 +129,6 @@ a.primary:hover {
   background: #046456;
 }
 .plain,
-nav button,
 .side button,
 .metrics button {
   border: 0;
@@ -170,15 +167,9 @@ a:hover {
   padding: 0 32px;
   margin: auto;
 }
-header,
 .top {
   background: white;
   border-bottom: 1px solid var(--line);
-}
-.bar {
-  display: flex;
-  height: 74px;
-  gap: 50px;
 }
 .brand {
   font-size: 21px;
@@ -205,61 +196,16 @@ header,
   background: var(--mint);
   color: var(--accent);
 }
-nav {
-  gap: 10px;
-  flex: 1;
-}
-nav a,
-nav button {
-  color: var(--muted);
-  font-weight: 550;
-  padding: 9px 14px;
-}
-nav .active,
 .side .active {
   background: var(--mint);
   color: var(--accent);
   font-weight: 650;
 }
-.hero {
-  isolation: isolate;
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(100deg, #e6f4ef, #f0f8f7);
-  border: 1px solid #d3e9e3;
-  border-radius: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 38px;
-  padding: 40px 44px;
-}
-.overline,
 .cap {
   font-size: 12px;
   letter-spacing: 0.12em;
   color: var(--accent);
   font-weight: 700;
-}
-.hero h1 {
-  font-size: clamp(28px, 3vw, 40px);
-  margin: 12px 0;
-}
-.hero p {
-  font-size: 16px;
-  margin: 6px 0 26px;
-}
-.hero .graph {
-  width: 37%;
-  height: auto;
-}
-.hero .plain {
-  margin-left: 8px;
-}
-.public {
-  padding-top: 38px;
-  padding-bottom: 36px;
 }
 .public > .actions {
   margin: 16px 0;
@@ -645,9 +591,6 @@ summary {
   .metrics {
     grid-template-columns: 1fr 1fr;
   }
-  .hero {
-    padding: 30px;
-  }
   .workspace main {
     padding: 22px;
   }
@@ -678,34 +621,6 @@ summary {
   }
   .top .crumb, .top .badge {
     display: none;
-  }
-  .hero .graph {
-    display: none;
-  }
-  .wrap {
-    padding-inline: 18px;
-  }
-  .bar {
-    gap: 14px;
-    flex-wrap: wrap;
-    height: auto;
-    padding-block: 12px;
-  }
-  .bar nav {
-    order: 3;
-    flex-basis: 100%;
-  }
-  .bar > .btn {
-    margin-left: auto;
-  }
-  .public {
-    padding-top: 20px;
-  }
-  .hero .plain {
-    margin: 0;
-  }
-  .hero {
-    padding: 24px;
   }
   .grid {
     grid-template-columns: 1fr;
@@ -741,12 +656,6 @@ summary {
   }
   .search {
     max-width: 100%;
-  }
-  .hero .actions {
-    gap: 8px;
-  }
-  .hero .btn {
-    padding: 8px;
   }
   .brand {
     font-size: 19px;

@@ -113,7 +113,7 @@ await page.route("**/*", async (route) => {
     return route.fulfill({
       path: join(
         dir,
-        path === prefix + "admin/" ? "admin/index.html" : path.slice(prefix.length),
+        path.slice(prefix.length) + (path.endsWith("/") ? "index.html" : ""),
       ),
     })
   }
@@ -246,6 +246,20 @@ try {
   await see("正在显示缓存")
   publicTest = true
   await page.goto(site + prefix)
+  await page.locator("#color-mode").selectOption("dark")
+  await page.locator(".guide").click()
+  await page.waitForURL(site + prefix + "docs/integration/")
+  await page.getByRole("heading", { level: 1, name: "项目下载接入指南" }).waitFor()
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark")
+  assert.equal((await page.locator(".doc-links a[aria-current]").textContent())?.trim(), "项目下载接入指南")
+  await page.setViewportSize({ width: 360, height: 760 })
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.locator(".sl-menu-button").click()
+  await page.locator(".doc-links a").filter({ hasText: "静态 API" }).click()
+  await page.waitForURL(site + prefix + "docs/api/")
+  await page.locator('.site-tabs [data-route="nodes"]').click()
+  await see("https://mirror.invalid")
+  await page.locator('.site-tabs [data-route="projects"]').click()
   await click("版本与文件")
   await see("最新版 · v2")
   await see("GitHub 备用下载")

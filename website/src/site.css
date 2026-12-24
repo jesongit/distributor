@@ -1,0 +1,246 @@
+:root {
+  --site-font: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --site-code: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --text: #122c36;
+  --subtle: #566d77;
+  --stroke: #dce6e8;
+  --paper: #fff;
+  --ground: #f5f8f9;
+  --wash: #f0f5f5;
+  --teal: #007568;
+  --tint: #e3f6ef;
+  --bar-height: 72px;
+  --max-wrap: 1200px;
+  --gutter: clamp(20px, 4vw, 44px);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --text: #ebf7f7;
+  --subtle: #a1b9c1;
+  --stroke: #29414c;
+  --paper: #132630;
+  --ground: #0b1a22;
+  --wash: #192f39;
+  --teal: #5be4c5;
+  --tint: #163e3e;
+}
+.site-top,
+.page > header.header {
+  padding: 0;
+  height: var(--bar-height);
+  background: var(--paper);
+  border-bottom: 1px solid var(--stroke);
+}
+.site-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.sitebar {
+  display: flex;
+  align-items: center;
+  gap: clamp(32px, 5vw, 74px);
+  max-width: var(--max-wrap);
+  margin: auto;
+  height: 100%;
+  padding-inline: var(--gutter);
+  box-sizing: border-box;
+  font: 500 14px/1.45 var(--site-font);
+  color: var(--text);
+}
+.sitebar :where(.site-logo, .site-tabs a, .site-tools > a),
+.sitebar .appearance {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  font: inherit;
+  gap: 6px;
+  transition:
+    color 0.16s,
+    background 0.16s,
+    border-color 0.16s;
+}
+.sitebar .site-logo {
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.85px;
+  gap: 10px;
+}
+.site-logo img {
+  width: 34px;
+  height: 34px;
+  display: block;
+}
+.sitebar .site-tabs {
+  display: flex;
+  height: 100%;
+  flex: 0 0 auto;
+  align-items: stretch;
+  gap: clamp(22px, 2.6vw, 38px);
+}
+.sitebar .site-tabs a {
+  position: relative;
+  color: var(--subtle);
+  padding: 0 1px;
+  font-weight: 550;
+  font-size: 15px;
+}
+.sitebar .site-tabs a[aria-current] {
+  color: var(--teal);
+  font-weight: 680;
+}
+.sitebar .site-tabs a[aria-current]::after {
+  content: "";
+  background: currentColor;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  position: absolute;
+  inset: auto 0 0;
+}
+.sitebar a:hover {
+  color: var(--teal);
+}
+.site-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.sitebar .site-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  color: var(--subtle);
+}
+.site-icon svg {
+  width: 19px;
+  height: 19px;
+}
+.site-icon:hover {
+  background: var(--wash);
+}
+.sitebar .site-admin {
+  padding: 8px 13px;
+  border: 1px solid var(--stroke);
+  border-radius: 9px;
+  margin-left: 11px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sitebar .site-admin:hover {
+  background: var(--tint);
+  border-color: var(--teal);
+}
+.site-admin svg {
+  width: 16px;
+  height: 16px;
+}
+.appearance {
+  position: relative;
+}
+.sitebar .appearance select {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  opacity: 0;
+  cursor: pointer;
+  padding: 0;
+}
+.appearance svg {
+  display: none;
+}
+.appearance:has(option[value="auto"]:checked) .auto,
+.appearance:has(option[value="light"]:checked) .sun,
+.appearance:has(option[value="dark"]:checked) .moon {
+  display: block;
+}
+.appearance:focus-within,
+.sitebar a:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+@media (max-width: 68rem) {
+  .sitebar {
+    gap: 30px;
+  }
+  .sitebar .site-tabs {
+    gap: 22px;
+  }
+}
+@media (max-width: 58rem) {
+  .docbar .repo-icon {
+    display: none;
+  }
+  .sitebar {
+    gap: 24px;
+    padding-inline: 20px;
+  }
+  .sitebar .site-tabs {
+    gap: 18px;
+  }
+  .sitebar .site-admin {
+    margin-left: 3px;
+  }
+}
+@media (max-width: 49.999rem) {
+  :root {
+    --bar-height: 104px;
+    --gutter: 18px;
+  }
+  .sitebar {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: 60px 43px;
+    gap: 0;
+    padding-inline: var(--gutter);
+  }
+  .sitebar .site-tabs {
+    grid-area: 2/1/3/3;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .sitebar .site-tabs a {
+    font-size: 14px;
+    padding-inline: 3px;
+  }
+  .sitebar .site-logo {
+    font-size: 19px;
+    gap: 7px;
+  }
+  .site-logo img {
+    width: 29px;
+    height: 29px;
+  }
+  .site-tools {
+    gap: 1px;
+  }
+  .sitebar .site-admin {
+    font-size: 13px;
+    padding: 6px 9px;
+    gap: 3px;
+  }
+  .docbar .site-tools {
+    margin-right: 42px;
+  }
+  .docbar .site-admin {
+    display: none;
+  }
+}
+@media (max-width: 24rem) {
+  .sitebar .repo-icon {
+    display: none;
+  }
+  .sitebar .site-icon {
+    width: 30px;
+  }
+  .sitebar .site-admin svg {
+    display: none;
+  }
+}

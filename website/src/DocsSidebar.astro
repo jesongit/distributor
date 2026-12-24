@@ -1,0 +1,24 @@
+---
+import { Rocket, PlugZap, Braces, Code2, ExternalLink, BookOpen, Server } from 'lucide-vue-next'
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/")
+const repo = import.meta.env.PUBLIC_REPO || "jesongit/distributor"
+const pages = [
+  {path:"docs/", label:"快速上手", icon: Rocket},
+  {path:"docs/integration/", label:"项目下载接入指南", icon: PlugZap},
+  {path:"docs/api/", label:"静态 API", icon: Braces},
+]
+const links = [
+  {href:"https://github.com/"+repo+"/blob/main/examples/check-download.mjs", label:"联调示例", icon: Code2},
+  {href:"https://github.com/"+repo+"/blob/main/docs/PROTOCOL.md", label:"协议说明", icon: BookOpen},
+  {href:base+"#nodes", label:"查看节点", icon: Server},
+]
+---
+<div class="doc-links">
+  <div class="doc-caption">使用指南</div>
+  {pages.map(({path, label, icon: Icon}) =>
+    <a href={base+path} aria-current={Astro.url.pathname.replace(/\/?$/, "/") === base+path ? "page" : undefined}><Icon size={17}/>{label}</a>)}
+  <div class="doc-caption">相关资源</div>
+  {links.map(({href, label, icon: Icon}) =>
+    <a href={href}><Icon size={17}/>{label}{href.startsWith("https:") && <ExternalLink size={13}/>}</a>)}
+  <a class="mobile-admin" href={base+"admin/"}><ExternalLink size={17}/>管理后台</a>
+</div>
