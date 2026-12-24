@@ -4,11 +4,11 @@
 
 ## 部署 Agent
 
-[服务器部署步骤](docs/QUICKSTART.md) · [中心、密钥和回滚](docs/DEPLOY.md)
+[Docker Hub](https://hub.docker.com/r/posase/distributor) · [服务器部署步骤](docs/QUICKSTART.md) · [中心、密钥和回滚](docs/DEPLOY.md)
 
 ```sh
-docker pull ghcr.io/jesongit/distributor:v0.1.0
-docker run --rm ghcr.io/jesongit/distributor:v0.1.0 version
+docker pull posase/distributor:v0.1.0
+docker run --rm posase/distributor:v0.1.0 version
 ```
 
 Agent 需要一个提供签名清单的 HTTPS 站点、可信发布公钥和项目列表。仅运行镜像不会自动生成业务资源或管理后台。

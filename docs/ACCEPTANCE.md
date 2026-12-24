@@ -47,4 +47,4 @@
 
 ## 未执行与上线条件
 
-未使用真实账号、生产桶或上游发行包，没有推送、创建线上 PR、发布 GHCR 镜像、运行云端 Actions 或部署 Pages。需按 [部署手册](DEPLOY.md) 配置域名、密钥、目标和审批规则后，另行授权执行。原生 ARM 主机与公网双栈入站未提供，未对物理磁盘实施断电或写满测试。应在实际节点复验卷权限、端口、防火墙、TLS、实测 150 Mbps 和断网重启。真实资料容量、第三方配额、真实 PAT 分支保护及已转换 wiki 包仍待验证。
+首轮本地验收未使用生产桶或上游发行包。后续公开发布已推送至 [GitHub](https://github.com/jesongit/distributor)，[云端检查](https://github.com/jesongit/distributor/actions/runs/51557116636) 通过，[Docker Hub](https://hub.docker.com/r/posase/distributor) 的 v0.1.0 和 latest 均已验证匿名访问和双架构版本。尚未配置生产资源或部署 Pages。需按 [部署手册](DEPLOY.md) 配置域名、密钥、目标和审批规则后，另行授权执行。原生 ARM 主机与公网双栈入站未提供，未对物理磁盘实施断电或写满测试。应在实际节点复验卷权限、端口、防火墙、TLS、实测 150 Mbps 和断网重启。真实资料容量、第三方配额、真实 PAT 分支保护及已转换 wiki 包仍待验证。
