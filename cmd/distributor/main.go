@@ -148,6 +148,7 @@ func run(cmd string) error {
 				}
 			}
 			o := dist.RepositoryOptions{GitHubProxy: *proxy, Repo: *repo, Node: *node, Data: *data, PublicKey: *pub, HTTPS: cmd == "agent" && *https}
+			o.Site = os.Getenv("DIST_SITE")
 			if extra := os.Getenv("DIST_EXTRA_HOSTS"); extra != "" {
 				o.ExtraHosts = strings.Split(extra, ",")
 			}

@@ -292,7 +292,10 @@ async function save(confirm = false) {
               </div>
               <label
                 ><input type="checkbox" v-model="source.extract_images" />
-                展开在线图片</label
+                展开在线图片</label>
+              <label
+                ><input type="checkbox" v-model="source.extract_json" />
+                展开逐项 JSON 到 json/</label
               ></template
             ></template
           >

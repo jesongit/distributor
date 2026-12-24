@@ -14,7 +14,7 @@ def target(env):
         raise ValueError('缺少 R2 对象读写授权')
     return {'xdata': {
         'endpoint': f'https://{account}.r2.cloudflarestorage.com',
-        'region': 'auto', 'bucket': 'planet-data', 'prefix': 'distributor/',
+        'region': 'auto', 'bucket': 'planet-data', 'prefix': '',
         'access': access, 'secret': secret,
     }}
 

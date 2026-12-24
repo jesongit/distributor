@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -54,7 +55,15 @@ func (a *Agent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	if a.CORS != "" {
-		h.Set("Access-Control-Allow-Origin", a.CORS)
+		origins := strings.Split(a.CORS, ",")
+		if len(origins) == 1 {
+			h.Set("Access-Control-Allow-Origin", origins[0])
+		} else {
+			h.Add("Vary", "Origin")
+			if origin := r.Header.Get("Origin"); origin != "" && slices.Contains(origins, origin) {
+				h.Set("Access-Control-Allow-Origin", origin)
+			}
+		}
 		h.Set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
 		h.Set("Access-Control-Allow-Headers", "Range, If-Range")
 		h.Set("Access-Control-Expose-Headers", "ETag, Content-Range")

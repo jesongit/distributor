@@ -102,6 +102,9 @@
           "uniqueItems": true,
           "maxItems": 50000
         },
+        "extract_json": {
+          "type": "boolean"
+        },
         "extract_images": {
           "type": "boolean"
         }

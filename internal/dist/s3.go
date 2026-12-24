@@ -92,7 +92,7 @@ func (b bucket) upload(dir, base string, files []File) error {
 	b.ctx = ctx
 	queue := make(chan File)
 	var workers sync.WaitGroup
-	for range min(12, len(files)) {
+	for range min(48, len(files)) {
 		workers.Go(func() {
 			for item := range queue {
 				f, err := os.Open(filepath.Join(dir, item.Path))

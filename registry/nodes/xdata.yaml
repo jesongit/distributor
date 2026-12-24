@@ -5,5 +5,5 @@ target: xdata
 enabled: true
 priority: 2
 endpoints:
-  dual: https://xdata.pid.im/distributor
+  dual: https://r2.pid.im
 projects: [data, toolbox]

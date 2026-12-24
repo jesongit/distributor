@@ -8,7 +8,7 @@ const [nodeId, id] = process.argv.slice(2)
 assert(['main-server', 'xdata'].includes(nodeId) && ['data', 'toolbox'].includes(id),
   '用法：node examples/check-download.mjs <main-server|xdata> <data|toolbox>')
 const center = 'https://jesongit.github.io/distributor/api/v1/'
-const permitted = { 'main-server': 'https://cdn.posase.net', xdata: 'https://xdata.pid.im/distributor' }
+const permitted = { 'main-server': 'https://cdn.posase.net', xdata: 'https://r2.pid.im' }
 const keys = {
   distributor: '1F/dBB/QXKyfeOp6SrMnNMTTJ6qXBg2L6SdBTkp8OmQ=',
   data: 'yIvBUisw3jJfuzUWl13c2rjTF/UctmoLE+5+nHfs+WM=',

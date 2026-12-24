@@ -400,13 +400,30 @@ func (a *Agent) install(r Ref, b []byte) error {
 			return e
 		}
 		var before Manifest
-		if _, e = decode(prev, a.Keys, &before, false); e != nil || before.Version != m.Version || len(before.Files) != len(m.Files) {
+		if h, err := decode(prev, a.Keys, &before, false); err != nil || h != before.Ref().Hash || before.Revision > m.Revision || before.Revision == m.Revision && before.Ref() != r || before.Check(a.policy()) != nil {
 			return corrupt
 		}
-		for i, f := range m.Files {
-			v := before.Files[i]
-			if f.Path != v.Path || f.Hash != v.Hash || !valid(filepath.Join(dest, f.Path), f.Hash, f.Size) {
+		existing, err := compatibleFiles(before, m, true)
+		if err != nil {
+			return err
+		}
+		for _, f := range before.Files {
+			if !valid(filepath.Join(dest, f.Path), f.Hash, f.Size) {
 				return corrupt
+			}
+		}
+		// New links are not served until record() publishes the verified inventory.
+		// An interrupted attempt may have already linked some identical members.
+		for _, f := range m.Files {
+			if existing[f.Path] {
+				continue
+			}
+			dst := filepath.Join(dest, f.Path)
+			if e = os.MkdirAll(filepath.Dir(dst), 0755); e != nil {
+				return e
+			}
+			if e = os.Link(filepath.Join(stage, f.Path), dst); e != nil && (!os.IsExist(e) || !valid(dst, f.Hash, f.Size)) {
+				return e
 			}
 		}
 		if e = atomic(filepath.Join(a.Data, "records", m.Project, fmt.Sprintf("%d.json", before.Revision)), prev); e != nil {

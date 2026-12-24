@@ -5,6 +5,7 @@ source:
   type: github-release
   repo: jesongit/planet-data
   adapter: planet-data
-  tiers: [standard]
+  tiers: [thumb, standard, hd]
+  extract_json: true
   extract_images: true
   public_key: yIvBUisw3jJfuzUWl13c2rjTF/UctmoLE+5+nHfs+WM=

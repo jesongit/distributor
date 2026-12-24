@@ -1,6 +1,9 @@
 name: 发布 xdata 兼容镜像和 Distributor 节点
 description: 在授权仓库的保护环境内执行已固定版本的发布程序
 inputs:
+  node_only:
+    description: 只同步 Distributor 节点
+    default: 'false'
   tag:
     description: latest 或历史 data-N
     default: latest
@@ -20,7 +23,7 @@ runs:
   using: composite
   steps:
     - name: 校验兼容镜像程序
-      if: github.event_name != 'schedule'
+      if: github.event_name != 'schedule' && (inputs.node_only != 'true' || inputs.check_only == 'true')
       shell: bash
       run: |
         python3 -m venv "$RUNNER_TEMP/legacy"
@@ -34,7 +37,7 @@ runs:
       shell: bash
       run: '"$RUNNER_TEMP/legacy/bin/python" deploy/xdata/sync.py --tag "$TAG" --check-only'
     - name: 保留既有签名入口、历史 JSON 和三档图片
-      if: github.event_name != 'schedule' && inputs.check_only != 'true'
+      if: github.event_name != 'schedule' && inputs.check_only != 'true' && inputs.node_only != 'true'
       env:
         TAG: ${{ inputs.tag }}
         R2_ACCOUNT_ID: ${{ inputs.account }}

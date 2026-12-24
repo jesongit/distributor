@@ -26,7 +26,7 @@ const nodes = signed(get(site + 'nodes.json'), index.nodes_sha256)
 assert.equal(nodes.revision, index.revision)
 const node = nodes.nodes.find(n => n.id === 'xdata')
 assert.equal(node.type, 's3')
-assert.equal(node.endpoints.dual, 'https://xdata.pid.im/distributor')
+assert.equal(node.endpoints.dual, 'https://r2.pid.im')
 const base = node.endpoints.dual + '/'
 const status = JSON.parse(get(base + 'status.json'))
 assert.equal(status.id, node.id)
@@ -46,7 +46,10 @@ for (const [id, file] of [['data', 'data.zip'], ['toolbox', 'toolbox.exe']]) {
   assert.equal(manifest.version, ref.version)
   assert.equal(manifest.revision, ref.revision)
   const samples = [manifest.files.find(f => f.path === file)]
-  if (id === 'data') samples.push(manifest.files.find(f => f.archive && f.path.endsWith('.webp')))
+  if (id === 'data') {
+    for (const tier of ['thumb', 'standard', 'hd']) samples.push(manifest.files.find(f => f.archive && f.path.startsWith('images-' + tier + '/') && f.path.endsWith('.webp')))
+    for (const path of ['json/manifest.json', 'json/assets/images.json', 'json/items/furniture.json']) samples.push(manifest.files.find(f => f.path === path))
+  }
   for (const f of samples) {
     const url = dir + f.path.split('/').map(encodeURIComponent).join('/')
     const bytes = get(url)

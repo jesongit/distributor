@@ -16,6 +16,7 @@ import (
 )
 
 type RepositoryOptions struct {
+	Site                        string
 	GitHubProxy                 string
 	Repo, Node, PublicKey, Data string
 	HTTPS                       bool
@@ -64,7 +65,18 @@ func repoConfig(o RepositoryOptions) (Config, error) {
 		}
 		hosts = append(hosts, h)
 	}
-	return Config{GitHubProxy: o.GitHubProxy, BundleRepo: o.Repo, ID: o.Node, Roots: []string{"https://raw.githubusercontent.com/" + o.Repo + "/dist", pages}, Hosts: hosts, Data: o.Data, Listen4: "0.0.0.0:8080", Listen6: "[::]:8080", CORS: "https://" + site}, nil
+	roots := []string{"https://raw.githubusercontent.com/" + o.Repo + "/dist", pages}
+	cors := "https://" + site
+	if o.Site != "" {
+		if !domainRE.MatchString(o.Site) || strings.HasSuffix(o.Site, ".local") {
+			return Config{}, errors.New("DIST_SITE 需要官网主机名")
+		}
+		origin := "https://" + o.Site
+		hosts = append(hosts, o.Site)
+		roots = append(roots, origin)
+		cors += "," + origin
+	}
+	return Config{GitHubProxy: o.GitHubProxy, BundleRepo: o.Repo, ID: o.Node, Roots: roots, Hosts: hosts, Data: o.Data, Listen4: "0.0.0.0:8080", Listen6: "[::]:8080", CORS: cors}, nil
 }
 
 // Local overrides replace the signed defaults. Local caps always win.

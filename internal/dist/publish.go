@@ -202,7 +202,7 @@ func (p Publisher) Publish(reg Registry) (Index, error) {
 				e = checkSequence(x.Source, *card.Latest, m)
 			}
 			if e == nil {
-				e = p.stage(m, h, &card, pending)
+				e = p.stage(m, h, &card, pending, x.Source.Adapter == "planet-data" && x.Source.ExtractJSON)
 			}
 			if e != nil {
 				failures = append(failures, fmt.Errorf("%s: %w", x.ID, e))
@@ -266,7 +266,28 @@ func (p Publisher) Publish(reg Registry) (Index, error) {
 	}
 	return idx, errors.Join(failures...)
 }
-func (p Publisher) stage(m Manifest, h History, card *Card, pending map[string]any) error {
+
+// A revised manifest must preserve the bytes of every published path.
+func compatibleFiles(prev, next Manifest, allowAdd bool) (map[string]bool, error) {
+	if prev.Project != next.Project || prev.Version != next.Version || (!allowAdd && len(prev.Files) != len(next.Files)) {
+		return nil, corrupt
+	}
+	files := make(map[string]File, len(next.Files))
+	for _, f := range next.Files {
+		files[f.Path] = f
+	}
+	old := make(map[string]bool, len(prev.Files))
+	for _, f := range prev.Files {
+		v, ok := files[f.Path]
+		if !ok || v.Hash != f.Hash || v.Size != f.Size {
+			return nil, errors.New("拒绝移除或覆盖同版文件")
+		}
+		old[f.Path] = true
+	}
+	return old, nil
+}
+
+func (p Publisher) stage(m Manifest, h History, card *Card, pending map[string]any, allowAdd bool) error {
 	for i, r := range h.Versions {
 		if !strings.EqualFold(r.Version, m.Version) {
 			continue
@@ -281,14 +302,8 @@ func (p Publisher) stage(m Manifest, h History, card *Card, pending map[string]a
 		if p.read(r.Path, &prev) != nil {
 			return corrupt
 		}
-		if len(prev.Files) != len(m.Files) {
-			return corrupt
-		}
-		for j, f := range prev.Files {
-			v := m.Files[j]
-			if f.Hash != v.Hash || f.Path != v.Path || f.Size != v.Size {
-				return errors.New("同版内容变更")
-			}
+		if _, err := compatibleFiles(prev, m, allowAdd); err != nil {
+			return err
 		}
 		m.Revision = r.Revision
 		if m.Ref() == r {

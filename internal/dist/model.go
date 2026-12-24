@@ -20,17 +20,18 @@ import (
 )
 
 type Source struct {
-	Type      string   `json:"type"`
-	URL       string   `json:"url,omitempty"`
-	Repo      string   `json:"repo,omitempty"`
-	Tag       string   `json:"tag,omitempty"`
-	Version   string   `json:"version,omitempty"`
-	Hash      string   `json:"sha256,omitempty"`
-	Path      string   `json:"path,omitempty"`
-	Adapter   string   `json:"adapter,omitempty"`
-	PublicKey string   `json:"public_key,omitempty"`
-	Tiers     []string `json:"tiers,omitempty"`
-	Extract   bool     `json:"extract_images,omitempty"`
+	Type        string   `json:"type"`
+	URL         string   `json:"url,omitempty"`
+	Repo        string   `json:"repo,omitempty"`
+	Tag         string   `json:"tag,omitempty"`
+	Version     string   `json:"version,omitempty"`
+	Hash        string   `json:"sha256,omitempty"`
+	Path        string   `json:"path,omitempty"`
+	Adapter     string   `json:"adapter,omitempty"`
+	PublicKey   string   `json:"public_key,omitempty"`
+	Tiers       []string `json:"tiers,omitempty"`
+	Extract     bool     `json:"extract_images,omitempty"`
+	ExtractJSON bool     `json:"extract_json,omitempty"`
 }
 type Rule struct {
 	Match  string `json:"match"`
@@ -247,6 +248,9 @@ func Load(root string, p Policy) (Registry, error) {
 					return r, errors.New("项目状态冲突")
 				}
 				s := x.Source
+				if s.ExtractJSON && s.Adapter != "planet-data" {
+					return r, errors.New("只有资料适配器可展开业务 JSON")
+				}
 				if s.URL != "" {
 					if e = p.Allow(s.URL); e != nil {
 						return r, e

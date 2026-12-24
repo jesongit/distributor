@@ -54,6 +54,7 @@ func (p Policy) business(m Manifest, s Source, assets []File) (Manifest, error) 
 		Packages, History    attachment
 		Version, URL, SHA256 string
 		Size                 int64
+		Branches             map[string]struct{ Index, SHA256 string }
 	}
 	if _, e = decode(b, []string{s.PublicKey}, &meta, true); e != nil {
 		return m, e
@@ -108,7 +109,16 @@ func (p Policy) business(m Manifest, s Source, assets []File) (Manifest, error) 
 		return m, corrupt
 	}
 	dataFile := File{data.Name, data.Size, data.SHA256, []string{base + data.Tag + "/data.zip"}, nil, "offline"}
-	_, e = p.inspectWith(&dataFile, Rule{}, func(z *zip.Reader) error {
+	jsonFiles, e := p.inspectWith(&dataFile, Rule{Unzip: s.ExtractJSON, To: "json"}, func(z *zip.Reader) error {
+		if s.ExtractJSON {
+			branch := meta.Branches["data"]
+			if branch.Index != "manifest.json" {
+				return corrupt
+			}
+			if err := checkCatalog(z, branch.SHA256, meta.SchemaVersion); err != nil {
+				return err
+			}
+		}
 		if !s.Extract {
 			return nil
 		}
@@ -157,6 +167,12 @@ func (p Policy) business(m Manifest, s Source, assets []File) (Manifest, error) 
 		return m, e
 	}
 	m.Files = append(m.Files, dataFile)
+	if s.ExtractJSON {
+		for i := range jsonFiles {
+			jsonFiles[i].Group = "online-json"
+		}
+		m.Files = append(m.Files, jsonFiles...)
+	}
 	for name, a := range pack.Files {
 		if name == "data.zip" {
 			continue
@@ -198,6 +214,60 @@ func (p Policy) business(m Manifest, s Source, assets []File) (Manifest, error) 
 	}
 	return finish(m, p)
 }
+
+// The business manifest stays under json/ so it cannot shadow the node manifest.
+func checkCatalog(z *zip.Reader, digest, schema string) error {
+	var catalog struct {
+		SchemaVersion string
+		Files         map[string]struct {
+			SHA256 string
+			Size   int64
+		}
+	}
+	safeName := regexp.MustCompile(`^(?:[a-z0-9_-]+/)*[a-z0-9_-]+\.json$`)
+	read := func(f *zip.File) ([]byte, error) {
+		if f.UncompressedSize64 > maxMeta || !safeName.MatchString(f.Name) || !f.Mode().IsRegular() {
+			return nil, corrupt
+		}
+		r, err := f.Open()
+		if err != nil {
+			return nil, err
+		}
+		defer r.Close()
+		b, err := io.ReadAll(io.LimitReader(r, maxMeta+1))
+		if err != nil || len(b) > maxMeta || !json.Valid(b) {
+			return nil, corrupt
+		}
+		return b, nil
+	}
+	for _, f := range z.File {
+		if f.Name == "manifest.json" {
+			b, err := read(f)
+			if err != nil || Sum(b) != digest || json.Unmarshal(b, &catalog) != nil || catalog.SchemaVersion != schema {
+				return corrupt
+			}
+			break
+		}
+	}
+	if len(catalog.Files) == 0 || len(catalog.Files)+1 != len(z.File) {
+		return corrupt
+	}
+	for _, f := range z.File {
+		if f.Name == "manifest.json" {
+			continue
+		}
+		item, ok := catalog.Files[f.Name]
+		if !ok || item.Size != int64(f.UncompressedSize64) {
+			return corrupt
+		}
+		b, err := read(f)
+		if err != nil || Sum(b) != item.SHA256 {
+			return corrupt
+		}
+	}
+	return nil
+}
+
 func checkSequence(s Source, old Ref, next Manifest) error {
 	switch s.Adapter {
 	case "planet-data":
