@@ -61,6 +61,10 @@ const tab = ref("overview"),
 const { index, nodes: publishedNodes, states, refresh, probe, testing, cancel, result, error } =
   catalog()
 const title = computed(() => tabs.find((t) => t[0] === tab.value)?.[1])
+const r2Workflow = "https://github.com/jesongit/planet-data/actions/workflows/sync-r2.yml"
+const delegatedR2 = (node: Config) =>
+  state.value?.repo === "jesongit/distributor" &&
+  node.type === "s3" && node.id === "xdata" && node.target === "xdata"
 function entries(kind: string) {
   return Object.entries((state.value?.files || {}) as Files)
     .filter(([name]) => name.startsWith("registry/" + kind + "/"))
@@ -509,6 +513,7 @@ onUnmounted(() => {
                       <td>
                         <button @click="edit(x)">编辑</button>
                         <button class="plain" v-if="!isProject && x.type==='agent' && x.enabled" @click="drawer=x">部署命令</button>
+                        <a v-if="!isProject && delegatedR2(x)" :href="r2Workflow" target="_blank" rel="noopener noreferrer">R2 任务 <ArrowUpRight /></a>
                         <button
                           class="plain"
                           v-if="isProject"
@@ -602,8 +607,12 @@ onUnmounted(() => {
                   </button>
                 </div>
                 <p>
-                  任务在 main 运行。同步会刷新中心入口和推送目标，Agent
-                  自主轮询。
+                  任务在 main 运行。同步会刷新中心入口并推送直接管理的存储节点。Agent 自主轮询。
+                </p>
+                <p v-if="nodes.some(delegatedR2)">
+                  Cloudflare R2 每小时检查签名目录。如需立即同步，请在
+                  <a :href="r2Workflow" target="_blank" rel="noopener noreferrer">R2 任务 <ArrowUpRight /></a>
+                  中运行 main 分支的 latest 任务。
                 </p>
               </section>
               <section class="panel">
@@ -721,6 +730,10 @@ onUnmounted(() => {
           <template v-if="drawer.type==='agent' && drawer.enabled">
             <Deployment v-if="deployed && !error" :key="drawer.id" :node="deployed" :repo="state!.repo" :local="state!.local" />
             <p v-else class="warn">等待签名目录发布此节点或刷新后再试。</p>
+          </template>
+          <template v-else-if="delegatedR2(drawer)">
+            <p>在这里编辑 R2 分发的项目。保存并发布后，独立任务按小时同步。原有资料和图片地址保持不变。</p>
+            <a :href="r2Workflow" target="_blank" rel="noopener noreferrer">查看或运行 R2 任务 <ArrowUpRight /></a>
           </template>
           <pre>{{ serialize(drawer) }}</pre>
           <button @click="edit(drawer)">编辑配置</button></template

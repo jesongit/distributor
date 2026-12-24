@@ -12,6 +12,8 @@
 
 ## 下载和保留版本
 
+已接入 [Cloudflare R2](deploy/xdata/)。资料和工具箱的入口顺序为 Posase 自建节点、R2、GitHub 原始附件。原客户端资料和图片地址保持不变。新节点以 `https://xdata.pid.im/distributor` 为根，见[节点状态](https://xdata.pid.im/distributor/status.json)和[接口约定](docs/PROTOCOL.md#静态读接口)。
+
 [公开目录](https://jesongit.github.io/distributor/)只展示最新版。打开「版本与文件」后，点击「检查绑定节点」。页面优先列出已就绪的节点，GitHub Releases 原始附件提供备用直链。解压生成的单个文件只能通过节点获取。
 
 [项目管理](https://jesongit.github.io/distributor/admin/#projects)可设置「仅保留最新版」「保留最近 N 个版本」或「永久保留」。默认只保留最新版。Agent v0.2.0 起，成功切换后自动清理过期版本，保留仍被引用的压缩包和文件。失败时继续服务上一份可用快照。已停用的项目不主动清理。详情见[升级与保留策略](docs/QUICKSTART.md#升级与保留策略)。
