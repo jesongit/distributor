@@ -7,7 +7,7 @@ title: 静态 API
 
 节点路径相对于 nodes.json 中登记的完整入口地址。先请求 `status.json`，确认节点 ID、项目、版本、修订号和清单摘要与中心一致，再下载 `projects/{id}/{版本目录}/{path}`。资源允许 HEAD 和 Range，静态入口每次重验。405 表示方法未允许，404 表示路径不存在，416 表示区间无效，429 请降低并发。
 
-中心为 `https://cdn.pid.im/api/v1/`。R2 根地址是 `https://r2.pid.im`，自建节点是 `https://cdn.posase.net`。两端都支持 `json/` 和 `images-thumb/`、`images-standard/`、`images-hd/`。`xdata.pid.im` 由 planet-data 独立维护。
+中心为 `https://cdn.pid.im/api/v1/`。R2 根地址是 `https://r2.pid.im`，自建节点是 `https://cdn.posase.net`。两端都支持 `json/` 和 `images-thumb/`、`images-standard/`、`images-hd/`。`xdata` 仅为 R2 节点 ID，旧域名 `xdata.pid.im` 的历史资料已停止更新。
 
 ```sh
 curl https://dist.example.com/api/v1/projects.json

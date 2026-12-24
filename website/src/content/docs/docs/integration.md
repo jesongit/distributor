@@ -79,11 +79,13 @@ https://cdn.pid.im/api/v1/
 | main-server | `https://cdn.posase.net` | 自建双栈，另有 `cdn4.posase.net` 与 `cdn6.posase.net` |
 | xdata | `https://r2.pid.im` | R2，根路径直连 |
 
+`xdata` 是签名目录中沿用的节点 ID。请读取节点的 `endpoints`。旧域名 `xdata.pid.im` 的资料已停止更新，保留历史文件，不能用作新版本的回退入口。
+
 读取入口下的 [status.json 示例](https://r2.pid.im/status.json)。它是普通 JSON。检查 `status.id === node.id`，再逐项比较 `status.projects[id]` 与中心 `latest` 的 `project`、`version`、`revision`、`sha256`、`path`。缺项或不一致就尝试下一入口。也可读取 `projects/{id}/latest.json` 查看单个项目的就绪记录。不要仅凭 HTTP 200、时间戳或 `/healthz` 判定已同步。
 
 ### 3. 锁定清单，构造下载 URL
 
-从 **中心** 请求 `latest.path`，例如 [资料 r2.json](https://cdn.pid.im/api/v1/projects/data/data-8/r2.json)。用 Distributor 公钥验签，并确认 payload 的 SHA-256 等于 `latest.sha256`，项目、版本、修订号都相符。也可用节点同一版本目录下的 `manifest.json`，执行相同校验。大清单按项目和摘要缓存，摘要未变就复用。
+优先从已就绪的节点读取对应版本目录下的 `manifest.json`。请求超时或网络失败时，从中心请求 `latest.path`，例如 [资料 r2.json](https://cdn.pid.im/api/v1/projects/data/data-8/r2.json)。两种来源都要用 Distributor 公钥验签，并确认 payload 的 SHA-256 等于 `latest.sha256`，项目、版本、修订号都相符。大清单按项目和摘要缓存，摘要未变就复用。
 
 在清单中按完整路径查找 `files[]`。下面的函数接收已核验的引用、清单和已批准的 HTTPS 节点地址。版本目录取自 `ref.path`，避免自行转换特殊版本号。
 
@@ -124,7 +126,7 @@ https://r2.pid.im/projects/data/data-8/data.zip
 - `planet-toolbox/src-tauri/src/planet_data/cache.rs` 从节点获取 `planet-data.json`。`planet_data.rs` 按当前分发清单取附件。保持原有签名、序号防回退、结构兼容和缓存切换规则。
 - 校验 `"data-" + sequence === ref.version`。先用业务入口的 `packages` 验证 `index-packages.json`，再用索引中的 `files["data.zip"]` 验证资料包。解压后核验包内 `manifest.json` 与 `branches.data.sha256` 及各业务文件摘要。
 - 分发目录中的 `manifest.json` 描述下载资源。ZIP 内的同名文件描述游戏数据。两者用途和摘要不同。
-- 分片可能复用较早发布的附件。节点 URL 用本次分发版本目录，GitHub 回退按实际来源的标签。原本依赖 `history.json` 查找兼容旧结构的逻辑需要保留旧来源，节点默认仅保留最新版。
+- 分片可能复用较早发布的附件。节点 URL 用本次分发版本目录，GitHub 回退按实际来源的标签。节点默认仅保留最新版。若需根据 `history.json` 兼容旧结构，使用已验签的历史 GitHub 附件或本地已验证快照。
 
 ### 星笺网站和图片
 

@@ -62,7 +62,16 @@ const status = parse(await get(root + 'status.json', 1024 * 1024))
 assert.equal(status.id, nodeId)
 for (const k of ['project', 'version', 'revision', 'sha256', 'path'])
   assert.equal(status.projects?.[id]?.[k], ref[k], '节点未就绪或版本不匹配')
-const manifest = signed(await meta(ref.path), 'distributor', ref.sha256)
+// Prefer the selected node for the large manifest. Both copies must match the
+// exact digest pinned by the signed catalog, even when one endpoint is stale.
+let rawManifest
+try {
+  rawManifest = await get(root + dir + 'manifest.json', 32 * 1024 * 1024)
+} catch {
+  console.warn('节点清单读取失败，改用中心同修订清单')
+  rawManifest = await meta(ref.path)
+}
+const manifest = signed(rawManifest, 'distributor', ref.sha256)
 for (const k of ['project', 'version', 'revision']) assert.equal(manifest[k], ref[k])
 
 async function file(name, business) {

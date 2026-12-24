@@ -33,7 +33,7 @@ projects.json 中的项目可含 keep。缺省值为 1，0 表示保留全部已
 
 示例中的版本会随保留策略过期，客户端应根据中心目标及节点就绪版本生成文件地址。使用 URL 构造器时可写成 `new URL("status.json", endpoint.replace(/\/+$/, "") + "/")`。第二个参数必须以斜杠结尾，第一个参数不要以斜杠开头，否则会丢失目录前缀。
 
-旧域名 `xdata.pid.im` 下的 `/planet-data.json`、`/releases/`、`/images/` 是旧客户端接口，由 `planet-data` 维护。新客户端从 [中心签名目录](https://cdn.pid.im/api/v1/projects.json) 获取版本，从同一目录的 `nodes.json` 读取节点。三档图片与逐项 JSON 见[接入指南](https://cdn.pid.im/docs/integration/)。`/healthz` 和 `/probe.bin` 由 Agent 提供，R2 静态节点使用就绪状态和实际文件检查。可用 `node deploy/xdata/verify.mjs` 复核线上 R2 节点，需要 Node.js 和 curl。
+旧域名 `xdata.pid.im` 下的 `/planet-data.json`、`/releases/`、`/images/` 是已停止更新的旧客户端接口，保留历史对象。新客户端从 [中心签名目录](https://cdn.pid.im/api/v1/projects.json) 获取版本，从同一目录的 `nodes.json` 读取节点。三档图片与逐项 JSON 见[接入指南](https://cdn.pid.im/docs/integration/)。`/healthz` 和 `/probe.bin` 由 Agent 提供，R2 静态节点使用就绪状态和实际文件检查。可用 `node deploy/xdata/verify.mjs` 复核线上 R2 节点，需要 Node.js 和 curl。
 
 完整的本机样例见 [responses.json](evidence/responses.json)，每项含请求地址、状态、原始 JSON 及可读的已解码载荷。采样使用临时身份，重启后签名和时间会改变。公开元数据按 HTTPS 信任站点展示，Agent 独立验签。示例中的业务版本 r2 首次登记，平台 revision 因而是 1。
 

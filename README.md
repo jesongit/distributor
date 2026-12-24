@@ -18,7 +18,7 @@
 
 接入自己的项目时，请看[项目下载接入指南](https://cdn.pid.im/docs/integration/)和[独立联调示例](examples/check-download.mjs)。指南包含当前项目的路径映射、分发与业务签名、节点回退和旧客户端兼容范围。
 
-[Cloudflare R2](deploy/xdata/) 已配置为同步全部启用项目，新增项目自动加入。节点编辑器也支持按项目勾选。资料和工具箱的入口顺序为 Posase 自建节点、R2、GitHub 原始附件。资料包括三档图片、解包后的逐项 JSON 和原始附件。旧版 `xdata.pid.im` 由 `planet-data` 单独维护。新节点以 `https://r2.pid.im` 为根，见[节点状态](https://r2.pid.im/status.json)和[接口约定](docs/PROTOCOL.md#静态读接口)。
+[Cloudflare R2](deploy/xdata/) 已配置为同步全部启用项目，新增项目自动加入。节点编辑器也支持按项目勾选。资料和工具箱的入口顺序为 Posase 自建节点、R2、GitHub 原始附件。资料包括三档图片、解包后的逐项 JSON 和原始附件。旧版 `xdata.pid.im` 已停止更新，历史文件保留。新节点以 `https://r2.pid.im` 为根，见[节点状态](https://r2.pid.im/status.json)和[接口约定](docs/PROTOCOL.md#静态读接口)。
 
 [公开目录](https://cdn.pid.im/)只展示最新版。打开「版本与文件」后，点击「检查绑定节点」。页面优先列出已就绪的节点，GitHub Releases 原始附件提供备用直链。解压生成的单个文件只能通过节点获取。
 
