@@ -1,12 +1,8 @@
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    public status: number,
-  ) {
-    super(message)
-  }
-}
+import { ApiError, pages } from "./pages-session"
+export { ApiError }
 export async function api(action: string, data?: unknown) {
+  if (pages)
+    return (await import("./operations")).operation(action, data as Record<string, any>)
   const res = await fetch("/api/admin/" + action, {
     method: data ? "POST" : "GET",
     headers: { "content-type": "application/json", "x-distributor": "1" },

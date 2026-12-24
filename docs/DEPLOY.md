@@ -32,7 +32,12 @@ health 访问 /healthz，仅表示进程能应答。IPv6-only 改用 `health --h
 
 ## 发布环境
 
-本仓库的公开目录由 GitHub Pages 托管。仓库设置 Pages 选择 GitHub Actions，变量 PUBLIC_PAGES_ENABLED 设为 true。签名元数据来自 dist 分支的 api/v1，GitHub Raw 作为第二入口。GitHub Pages 仅提供静态目录与文档，管理项目请修改 registry 并通过 GitHub 审查。若要单独开启带管理后台的 Cloudflare Pages，请继续按下方 Cloudflare 步骤配置。
+本仓库的公开目录由 GitHub Pages 托管。仓库设置 Pages 选择 GitHub Actions，变量 PUBLIC_PAGES_ENABLED 设为 true。签名元数据来自 dist 分支的 api/v1，GitHub Raw 作为第二入口。[管理后台](https://jesongit.github.io/distributor/admin/)由浏览器直接调用 GitHub API。只使用 GitHub Pages 时可跳过 Cloudflare 相关配置。
+
+- 查看公开配置、预览、生成部署命令均无需令牌。第一次写入时使用弹窗中的[细粒度令牌](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)入口，选择 Only select repositories，仅勾选目标仓库。核对 Contents 为 Read and write。保存后自动启动发布。只有手动触发任务需要额外的 Actions 读写权限。
+- 仅在可信设备、可信站点输入令牌。Contents 可写仓库内其他文件，前端的路径限制只约束本应用。同一 GitHub Pages 域名下的其他站点共享浏览器存储。请使用短期令牌并审核同源站点和代码变更。不要向他人提供令牌，也不要把它写入 YAML、命令、仓库变量或 URL。
+- 勾选「在本机加密保存」时请设独立的长密码，至少 10 个字符。浏览器使用 PBKDF2-SHA256 和 AES-GCM 保存密文。刷新、锁定或闲置 15 分钟后需重新解锁。共用设备请取消勾选并在使用后锁定。「系统检查 → 忘记令牌」只删除本机记录。过期、遗忘密码或泄露时在 GitHub 撤销或更新令牌，再重新连接。
+- 「保存并发布」校验配置后以当前 main 为父提交，一次写入涉及的配置文件。若 main 已更新，请保留草稿并刷新核对。提交成功后仍需查看发布任务和签名目录。「变更记录」仅恢复未被后续改动的配置，以新提交记录恢复。对新增条目执行停用，涉及合并、移动或删除时请在 GitHub 处理。
 
 在受控密钥管理环境生成 Ed25519 密钥。DIST_SIGN_SEED 为 32 字节种子的标准 Base64，DIST_PUBLIC_KEYS 为对应公钥及历史公钥的 Base64，以空格分隔。禁止提交密钥、把生产密钥用于沙箱，或在命令行参数中传密钥。初次配置以下资源需要仓库所有者操作。
 
@@ -40,16 +45,16 @@ health 访问 /healthz，仅表示进程能应答。IPv6-only 改用 `health --h
 | --- | --- |
 | GitHub 仓库 Variables | DIST_HOSTS 逗号分隔且不留空格，包括 API、下载、跳转和登记端点。DIST_PUBLIC_KEYS。GitHub Pages 使用 PUBLIC_PAGES_ENABLED，Cloudflare 使用 PAGES_PROJECT、CLOUDFLARE_ACCOUNT_ID |
 | publisher 受保护环境 Secrets | DIST_SIGN_SEED；有对象存储才需要 DIST_TARGETS |
-| pages 受保护环境 Secrets | CLOUDFLARE_API_TOKEN，限制目标账户 Pages 编辑权限 |
-| Pages 生产 Variables | HOST 精确管理域名，ISSUER 如 https://team.cloudflareaccess.com，AUDIENCE 为该 Access 应用 AUD，REPO 为 owner/distributor，HOSTS 与 DIST_HOSTS 一致。ADMINS、MERGERS 用小写邮箱和英文逗号分隔 |
-| Pages 生产 Secrets | GH_TOKEN，仅给这个仓库的细粒度 PAT。预览环境不设相同凭据 |
+| Cloudflare 部署专用 pages 受保护环境 Secrets | CLOUDFLARE_API_TOKEN，限制目标账户 Pages 编辑权限 |
+| Cloudflare Pages 生产 Variables | HOST 精确管理域名，ISSUER 如 https://team.cloudflareaccess.com，AUDIENCE 为该 Access 应用 AUD，REPO 为 owner/distributor，HOSTS 与 DIST_HOSTS 一致。ADMINS、MERGERS 用小写邮箱和英文逗号分隔 |
+| Cloudflare Pages 生产 Secrets | GH_TOKEN，仅给这个仓库的细粒度 PAT。预览环境不设相同凭据 |
 
 DIST_TARGETS 是仅发布进程可见的 JSON，键为节点 target 别名，值字段为 Endpoint、Bucket、Region、Prefix、Access、Secret。各节点独占前缀，非空前缀以 / 结束。R2 使用对应的 S3 HTTPS 地址和 auto 区域，密钥只给该桶必要的读写权限。对外只公开资源前缀，允许官网跨域 GET、HEAD、Range，暴露 ETag、Content-Length。无需公共写权限。S3 推送实现单次 PutObject，不支持超出后端单次上传限制的对象。
 
-1. 开启 main 规则，强制独立审查、最新提交检查 validate 以及分支最新，禁止强推、绕过和未授权的工作流修改。保护 dist，仅允许可信发布任务写入。对 v* 正式标签设规则。镜像 PR 只构建，受保护的稳定标签生成版本、SHA 和 latest，预发布不更新 latest，手动仅 main 勾选 push 后推送 SHA。未发布前使用本地构建。
+1. 禁止强推和未授权的工作流修改。GitHub Pages 简化保存要求当前用户有权直接写 main。若仓库强制审查，请按原规则走 GitHub PR，或采用下方 Cloudflare 审查模式。保护 dist，仅允许可信发布任务写入。对 v* 正式标签设规则。镜像 PR 只构建，受保护的稳定标签生成版本、SHA 和 latest，预发布不更新 latest，手动仅 main 勾选 push 后推送 SHA。未发布前使用本地构建。
 2. 选择 GitHub Pages 或 Cloudflare Pages。后者创建直传项目，生产分支 main，关闭重复 Git 自动部署。配置环境后在可信 main 手动运行 publish 的 bootstrap。后续配置提交、refresh 事件、错峰定时和手动任务均只读 main。已有历史必须能验签。任务只提交 api/v1 下已签元数据。无变化跳过构建。失败项目保留旧指针，其他成功项目仍可发布。存储修复后手动执行 sync 或 republish 重验并重推，未带项目则处理全部目标。
 3. pages 工作流与发布后的复用工作流共享部署锁。每次重新构建 main，部署前重新读取并验证 dist，复制 api/v1 到 website/dist/api/v1。需单独重试时手动运行 pages。仅在手动部署 Cloudflare Pages 时从 website 运行 `npx wrangler pages deploy dist --branch main --project-name <项目名>`，必须先放入完整已验清单。仅推 dist 不会刷新网站。
 4. Cloudflare Access 仅保护 /admin、/admin/*、/api/admin/*，同一个应用和受众，启用多因素策略。禁止 pages.dev 和预览主机访问管理功能，对替代域名应用同样限制或重定向。默认静态壳不含私有数据。Functions 在生产只接受 HOST 上的 HTTPS 及有效 JWT，拒绝 pages.dev。对管理路径额外启用边缘限频，进程内 90 次/人/分钟仅覆盖一个实例。核验匿名访问公开 JSON 正常，管理 API 被阻止。
-5. 细粒度 PAT 适合单仓库简化安装。限制 Contents、Pull requests、Actions 为读写，Checks、Metadata 为只读，禁止 Workflows 写权限和分支规则绕过。只授权指定服务账号并定期轮换。PAT 也用于绑定系统分支和变更树，轮换后旧 PR 的管理接口校验会失败，先处理在途 PR，旧历史可在 GitHub 核对后重新建立配置 PR。
+5. Cloudflare Functions 服务端的 GH_TOKEN 使用单仓库细粒度 PAT。限制 Contents、Pull requests、Actions 为读写，Checks、Metadata 为只读，禁止 Workflows 写权限和分支规则绕过。只授权指定服务账号并定期轮换。PAT 也用于绑定系统分支和变更树，轮换后旧 PR 的管理接口校验会失败，先处理在途 PR，旧历史可在 GitHub 核对后重新建立配置 PR。
 
 相关服务说明见 [Pages 路由](https://developers.cloudflare.com/pages/functions/routing/)、[Bindings](https://developers.cloudflare.com/pages/functions/bindings/)、[Access JWT](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)、[工作流接口](https://docs.github.com/en/rest/actions/workflows)、[PR 接口](https://docs.github.com/en/rest/pulls/pulls) 与 [Docker 多平台构建](https://docs.docker.com/build/building/multi-platform/)。

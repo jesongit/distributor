@@ -1,8 +1,14 @@
 # Distributor
 
-用于公开文件的版本发布和镜像。Go 程序负责生成签名清单、拉取快照、静态下载和 S3 推送。Astro、Starlight、Vue 3 共用一个 Pages 站点。只有管理员操作进入 Functions。
+用于公开文件的版本发布和镜像。Go 程序负责生成签名清单、拉取快照、静态下载和 S3 推送。Astro、Starlight、Vue 3 共用一个 Pages 站点。GitHub Pages 工作台可直接管理公开仓库。
 
-[公开目录](https://jesongit.github.io/distributor/) · [签名元数据](https://jesongit.github.io/distributor/api/v1/projects.json) · [发布记录](https://github.com/jesongit/distributor/actions/workflows/publish.yml)
+[公开目录](https://jesongit.github.io/distributor/) · [管理后台](https://jesongit.github.io/distributor/admin/) · [签名元数据](https://jesongit.github.io/distributor/api/v1/projects.json) · [发布记录](https://github.com/jesongit/distributor/actions/workflows/publish.yml)
+
+## 管理节点和项目
+
+在[管理后台](https://jesongit.github.io/distributor/admin/#nodes)选择「新增节点」或「编辑」，完成配置后点「保存并发布」。浏览、预览和复制部署命令无需登录。首次写入时按弹窗指引创建仅限本仓库的细粒度令牌，授予 Contents 读写权限。可用独立的本地密码加密保存。以后解锁即可使用。
+
+保存会直接提交到 main，自动触发发布。在「发布任务」查看结果，在「变更记录」预览恢复。已发布的节点可以直接复制部署命令。详细权限和注意事项见[发布环境](docs/DEPLOY.md#发布环境)。
 
 ## 部署 Agent
 

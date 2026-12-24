@@ -180,7 +180,9 @@ async function save(confirm = false) {
           : n.projects.filter((id: string) => id !== model.value.id)
         changes["registry/nodes/" + n.id + ".yaml"] = serialize(n)
       }
-    if (confirm) {
+    if (confirm && props.state.direct) {
+      emit("saved", await api("save", {changes,base:props.state.base}))
+    } else if (confirm) {
       const pr = await api("create", {
         ...preview.value,
         base: props.state.base,
@@ -198,9 +200,9 @@ async function save(confirm = false) {
 </script>
 <template>
   <div>
-    <button class="plain" @click="emit('close')"><ArrowLeft />返回列表</button>
+    <button class="plain" :disabled="busy" @click="emit('close')"><ArrowLeft />返回列表</button>
     <h1>{{ existing ? "编辑" : "新增" }}{{ project ? "项目" : "节点" }}</h1>
-    <div class="editor">
+    <div class="editor" :inert="busy">
       <section class="panel">
         <h3>基本信息</h3>
         <div class="grid">
@@ -412,7 +414,7 @@ async function save(confirm = false) {
         </section>
         <section v-if="model.type === 'agent'" class="panel">
           <h3>部署节点</h3>
-          <p>确认合并并发布后，在节点管理列表点击「部署命令」即可复制 docker run。</p>
+          <p>发布成功后，在节点管理列表点击「部署命令」即可复制 docker run。</p>
           <details><summary>手动配置 Compose</summary>
           <p>先在 agent.yaml 中配置 ID、中心、公钥及本地权限。</p>
           <pre>{{ example }}</pre>
@@ -433,10 +435,14 @@ async function save(confirm = false) {
     <div class="save">
       <p role="alert" v-if="error" class="alert">{{ error }}</p>
       <p v-if="note">{{ note }}</p>
-      <button v-if="conflict" @click="copy(yaml).then(() => emit('close'))">
+      <button v-if="conflict" @click="copy(yaml).then(v=>v==='已复制'?emit('close'):note=v)">
         复制草稿并重新加载
       </button>
-      <button :disabled="busy" class="primary" @click="save(!!preview)">
+      <template v-if="state.direct">
+        <button :disabled="busy" @click="save(false)"><FileDiff />预览差异</button>
+        <button class="primary" :disabled="busy" @click="save(true)">{{busy?"处理中…":"保存并发布"}}</button>
+      </template>
+      <button v-else :disabled="busy" class="primary" @click="save(!!preview)">
         <GitPullRequest v-if="preview" /><FileDiff v-else />{{
           busy ? "处理中…" : preview ? "确认创建 PR" : "预览差异"
         }}

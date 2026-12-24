@@ -676,7 +676,7 @@ summary {
     padding: 0 14px;
     gap: 6px;
   }
-  .top .badge {
+  .top .crumb, .top .badge {
     display: none;
   }
   .hero .graph {

@@ -53,8 +53,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: {node-version: 24}
       - working-directory: website
-        run: npm ci && npm run build
+        run: npm ci && npm run build && node scripts/pages.mjs
         env:
+          PUBLIC_DIST_HOSTS: ${{ vars.DIST_HOSTS }}
           PUBLIC_BASE: /${{ github.event.repository.name }}/
           PUBLIC_STATIC_ONLY: "true"
           PUBLIC_REPO: ${{ github.repository }}
@@ -63,7 +64,6 @@ jobs:
         with: {ref: dist, path: out/snapshot, persist-credentials: false}
       - run: |
           go run ./cmd/distributor verify-dist --out out/snapshot/api/v1
-          rm -rf website/dist/admin
           if [[ -f deploy/posase/compose.yaml ]]; then
             docker compose -f deploy/posase/compose.yaml --profile https config --quiet
             git -C deploy/posase archive --format=zip -o ../../website/dist/posase.zip HEAD -- Caddyfile README.md agent.config.yaml compose.yaml publisher.pub

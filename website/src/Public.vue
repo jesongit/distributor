@@ -155,8 +155,7 @@ onMounted(() => {
         ><button v-if="staticOnly" :class="{active:section==='deploy'}" @click="tab('deploy')">部署</button>
         <a :href="base + 'docs/'"><BookOpen />文档</a>
       </nav>
-      <a v-if="staticOnly" :href="'https://github.com/' + repo + '/actions'" class="btn">发布记录 <ArrowUpRight /></a>
-      <a v-else href="/admin/" class="btn">管理后台 <ArrowUpRight /></a>
+      <a :href="base + 'admin/'" class="btn">管理后台 <ArrowUpRight /></a>
     </div>
   </header>
   <main class="wrap public">

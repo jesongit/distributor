@@ -29,7 +29,9 @@ import Deployment from "./Deployment.vue"
 import Brand from "./Brand.vue"
 import Editor from "./Editor.vue"
 import { api, ApiError } from "./client"
-import { catalog, date, short, endpoint, labels } from "./catalog"
+import TokenLogin from "./TokenLogin.vue"
+import {pages,actor,authorize,lock,forget,remembered,startSession} from "./pages-session"
+import { base, catalog, date, short, endpoint, labels } from "./catalog"
 import { read, serialize, type Config, type Kind, type Files } from "./config"
 const tabs = [
   ["overview", "概览", LayoutDashboard],
@@ -118,8 +120,8 @@ const metrics = computed(() => [
   },
   { label: "注册节点", number: nodes.value.length, icon: Server, to: "nodes" },
   {
-    label: "待合并变更",
-    number: prs.value.filter((p) => p.state === "open").length,
+    label: pages?"近期变更":"待合并变更",
+    number: pages?(state.value?.history?.length||0):prs.value.filter((p) => p.state === "open").length,
     icon: GitPullRequest,
     to: "changes",
   },
@@ -203,6 +205,15 @@ function edit(x?: Config, copy = false) {
 }
 function closeEditor(){reset();execute(load)}
 function created(p: Config) {
+  if(pages){
+    reset()
+    window.scrollTo(0,0)
+    execute(async()=>{
+      note.value="已提交 "+short(p.sha)+"。请在发布任务中查看发布结果。"
+      await load()
+    })
+    return
+  }
   go("changes")
   execute(async () => {
     await load()
@@ -233,7 +244,23 @@ function rollback() {
     pr.value = undefined
   })
 }
+function restorePreview(sha:string){
+  execute(async()=>{
+    restore.value=undefined
+    restore.value=await api("restore",{sha,base:state.value!.base})
+    window.scrollTo(0,0)
+  })
+}
 function restorePR() {
+  if(pages){
+    execute(async()=>{
+      const r=await api("save",restore.value)
+      restore.value=undefined
+      note.value="已提交恢复配置 "+short(r.sha)+"，请查看发布任务。"
+      await load()
+    })
+    return
+  }
   execute(async () => {
     const r = await api("create", { base: state.value!.base, ...restore.value })
     restore.value = undefined
@@ -251,18 +278,32 @@ function submit() {
     note.value = "已提交 " + r.id + " · Agent 将在下次轮询时检查"
   })
 }
+let cleanup:(()=>void)|undefined
+function login(){
+  if(actor.value){lock();return}
+  execute(async()=>{
+    await authorize("连接")
+    if(!editor.value)await load()
+  })
+}
+function removeToken(){
+  if(confirm("仅删除当前浏览器中的令牌？如需撤销，请前往 GitHub 设置。"))forget()
+}
 onMounted(() => {
+  if(pages)cleanup=startSession()
   navigate()
   window.addEventListener("hashchange", navigate)
   execute(load)
 })
 onUnmounted(() => {
+  cleanup?.()
   cancel()
   window.removeEventListener("hashchange", navigate)
 })
 </script>
 <template>
   <div class="admin">
+    <TokenLogin v-if="pages" />
     <aside class="side" :class="{ expanded: menu }">
       <Brand /><span class="cap">工作空间</span>
       <button
@@ -277,24 +318,24 @@ onUnmounted(() => {
         }}</span>
       </button>
       <div class="bottom">
-        <a href="/docs/"><BookOpen />使用文档 <ArrowUpRight /></a
-        ><a href="/"><Box />公开目录 <ArrowUpRight /></a>
+        <a :href="base+'docs/'"><BookOpen />使用文档 <ArrowUpRight /></a
+        ><a :href="base"><Box />公开目录 <ArrowUpRight /></a>
         <div class="identity" v-if="state">
-          <span class="tile">{{ state.actor[0].toUpperCase() }}</span>
+          <span class="tile">{{ (pages?actor||"访客":state.actor)[0].toUpperCase() }}</span>
           <div>
-            管理员<small>{{ state.actor }}</small>
+            {{pages&&!actor?"浏览模式":"管理员"}}<small>{{ pages?actor||state.repo:state.actor }}</small>
           </div>
         </div>
       </div>
     </aside>
     <div class="workspace">
       <div class="top">
-        <button class="mobile" @click="menu = !menu"><Menu /></button>管理工作台
-        <ChevronRight /> <strong>{{ title }}</strong><span class="spacer"></span
+        <button class="mobile" @click="menu = !menu"><Menu /></button><span class="crumb">管理工作台</span>
+        <ChevronRight class="crumb" /> <strong>{{ title }}</strong><span class="spacer"></span
         ><span v-if="state" class="badge neutral"
           >{{ state.local ? "本地沙箱" : "main" }} ·
           {{ short(state.base) }}</span
-        ><button v-if="!editor" @click="execute(load)" :disabled="busy">
+        ><button v-if="pages" :disabled="busy&&!actor" @click="login">{{actor?"锁定":remembered?"解锁":"连接 GitHub"}}</button><button v-if="!editor" @click="execute(load)" :disabled="busy">
           <RefreshCw />刷新
         </button>
       </div>
@@ -303,6 +344,7 @@ onUnmounted(() => {
           {{ err }} <button @click="execute(load)">重新加载</button>
         </p>
         <p class="success" role="status" v-if="note">{{ note }}</p>
+        <p class="warn" v-if="state?.warning">{{state.warning}}</p>
         <p v-if="busy && !state">正在读取 main…</p>
         <template v-if="state">
           <Editor
@@ -589,10 +631,20 @@ onUnmounted(() => {
                 <h3>恢复配置差异</h3>
                 <pre>{{ restore.diff }}</pre>
                 <button class="primary" :disabled="busy" @click="restorePR">
-                  确认建立恢复 PR
+                  {{pages?"确认恢复并发布":"确认建立恢复 PR"}}
                 </button>
               </section>
-              <section class="panel">
+              <section v-if="pages" class="panel">
+                <h3>近期配置变更</h3>
+                <p>恢复会创建新提交。新增项目或节点会改为停用，后续被改动的文件需手动核对。</p>
+                <div class="item" v-for="p in state.history" :key="p.sha">
+                  <strong>{{short(p.sha)}}</strong><span>{{p.title}}<small>{{date(p.time)}}</small></span>
+                  <button v-if="p.canRestore" :disabled="busy" @click="restorePreview(p.sha)">预览恢复</button>
+                  <a :href="p.url" rel="noopener noreferrer" target="_blank">GitHub <ArrowUpRight /></a>
+                </div>
+                <p v-if="!state.history.length" class="empty">暂无变更记录</p>
+              </section>
+              <section v-else class="panel">
                 <div class="item" v-for="p in prs">
                   <GitPullRequest /><strong>#{{ p.number }}</strong
                   ><span
@@ -608,12 +660,18 @@ onUnmounted(() => {
               <h3>运行环境</h3>
               <p>站点 v1 · 静态修订 {{ index.revision || "未知" }}</p>
               <p>main　{{ state.base }}</p>
-              <p>GitHub 已连接 · {{ state.repo }}</p>
+              <p v-if="!pages">GitHub 已连接 · {{ state.repo }}</p>
               <p v-for="(v, k) in state.configured">
                 {{ k }}　{{ v ? "已配置" : "缺失" }}
               </p>
-              <p>合并权限　{{ state.canMerge ? "在允许名单" : "无" }}</p>
-              <p>
+              <template v-if="pages">
+                <p>{{actor?"已连接 · "+actor:"浏览模式"}} · {{state.repo}}</p>
+                <p>保存配置需要 Contents 读写权限，手动提交任务还需要 Actions 读写权限。</p>
+                <p>刷新或闲置 15 分钟会锁定后台。浏览器仅保存加密后的令牌。</p>
+                <button v-if="remembered" @click="removeToken">忘记令牌</button>
+              </template>
+              <p v-if="!pages">合并权限　{{ state.canMerge ? "在允许名单" : "无" }}</p>
+              <p v-if="!pages">
                 仓库权限　{{
                   Object.keys(state.permissions || {})
                     .filter((k) => state!.permissions[k])

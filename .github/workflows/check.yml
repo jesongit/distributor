@@ -26,3 +26,12 @@ jobs:
         working-directory: website
         env:
           CHROME_PATH: /usr/bin/google-chrome
+      - name: Test static GitHub Pages admin
+        working-directory: website
+        run: npm run build -- --outDir ../out/pages-test && node scripts/pages.mjs ../out/pages-test && npx tsx tests/pages.ts ../out/pages-test
+        env:
+          PUBLIC_REPO: ${{ github.repository }}
+          PUBLIC_BASE: /${{ github.event.repository.name }}/
+          PUBLIC_STATIC_ONLY: "true"
+          PUBLIC_DIST_HOSTS: github.com
+          CHROME_PATH: /usr/bin/google-chrome

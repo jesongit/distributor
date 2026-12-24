@@ -1,0 +1,208 @@
+// Exercises the built static admin. Every HTTP request is intercepted.
+import { chromium } from "playwright-core"
+import assert from "node:assert/strict"
+import { resolve, join } from "node:path"
+import { randomBytes } from "node:crypto"
+const dir = resolve(process.argv[2] || "dist")
+const repo = process.env.PUBLIC_REPO || "jesongit/distributor"
+const prefix = "/" + repo.split("/")[1] + "/"
+const site = "https://test.invalid"
+const origin = site + prefix + "admin/"
+const browser = await chromium.launch({
+  executablePath:
+    process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe",
+})
+const page = await browser.newPage()
+page.setDefaultTimeout(6000)
+const errors: string[] = []
+page.on("pageerror", (e) => errors.push(e.message))
+page.on("console", (m) => {
+  if (m.text().includes("Content Security Policy")) errors.push(m.text())
+})
+page.on("dialog", (d) => d.accept())
+const base = "a".repeat(40),
+  next = "b".repeat(40),
+  tree = "c".repeat(40),
+  blob = "d".repeat(40),
+  old = "e".repeat(40)
+const node = "registry/nodes/test-server.yaml"
+const config =
+  "id: test-server\nname: Test\nenabled: true\ntype: agent\npriority: 1\nendpoints:\n  dual: https://github.com\nprojects: [demo]\n"
+const proj = "registry/projects/demo.yaml"
+const project =
+  "id: demo\nname: Demo\nenabled: true\nsource:\n  type: github-release\n  repo: demo/example\n"
+const key = "github_pat_" + randomBytes(39).toString("hex")
+const password = "local-test-password"
+let head = base,
+  saved = "",
+  writes = 0,
+  expired = false,
+  offline = false
+const click = (name: string) =>
+  page.getByRole("button", { name, exact: true }).first().click()
+const see = (value: string) => page.getByText(value, { exact: false }).first().waitFor()
+const submit = () => page.locator("dialog button[type=submit]").click()
+const field = page.getByLabel("显示名称")
+const pass = page.getByPlaceholder("至少 10 个字符")
+const storage = () => page.evaluate(() => JSON.stringify(localStorage))
+await page.route("**/*", async (route) => {
+  const req = route.request(),
+    url = new URL(req.url()),
+    path = url.pathname
+  const json = (json: unknown, status = 200) =>
+    route.fulfill({ json, status, headers: { "access-control-allow-origin": site } })
+  if (url.origin === site && path.startsWith(prefix)) {
+    if (path.endsWith("/registry.json"))
+      return json({
+        base,
+        files: { [node]: config, [proj]: project },
+        blobs: { [node]: old, [proj]: old },
+      })
+    if (path.endsWith("projects.json") || path.endsWith("nodes.json"))
+      return json({
+        payload: Buffer.from('{"revision":1,"projects":[],"nodes":[]}').toString(
+          "base64",
+        ),
+      })
+    return route.fulfill({
+      path: join(
+        dir,
+        path === prefix + "admin/" ? "admin/index.html" : path.slice(prefix.length),
+      ),
+    })
+  }
+  assert.equal(url.origin, "https://api.github.com")
+  if (offline) return json({}, 403)
+  const auth = req.headers().authorization
+  if (auth) assert.equal(auth, "Bearer " + key)
+  if (expired && auth) return json({}, 401)
+  if (path === "/user") {
+    assert.ok(auth)
+    return json({ login: "owner" })
+  }
+  const p = path.slice(("/repos/" + repo).length)
+  if (!p) return json({ permissions: { push: true }, full_name: repo })
+  if (p === "/commits/main" || p === "/commits/" + base)
+    return json({
+      sha: p.endsWith("main") ? head : base,
+      commit: { tree: { sha: p.endsWith("main") ? tree : old } },
+    })
+  if (p.endsWith("/runs")) return json({ workflow_runs: [] })
+  const log = {
+    sha: next,
+    parents: [{ sha: base }],
+    commit: { message: "Update", committer: { date: new Date().toISOString() } },
+  }
+  if (p === "/commits") return json(saved ? [log] : [])
+  if (p === "/commits/" + next)
+    return json({ ...log, files: [{ filename: node, status: "modified", sha: blob }] })
+  if (p.startsWith("/git/trees/"))
+    return json({
+      tree: [
+        { path: node, type: "blob", mode: "100644", sha: p.endsWith(old) ? old : blob },
+        { path: proj, type: "blob", mode: "100644", sha: old },
+      ],
+    })
+  if (p.startsWith("/git/blobs/"))
+    return json({
+      sha: p.endsWith(old) ? old : blob,
+      encoding: "base64",
+      content: Buffer.from(p.endsWith(old) ? config : saved).toString("base64"),
+    })
+  assert.ok(auth)
+  const data = req.postDataJSON()
+  writes++
+  if (p === "/git/trees") {
+    assert.equal(data.base_tree, tree)
+    assert.equal(data.tree.length, 1)
+    assert.equal(data.tree[0].path, node)
+    saved = data.tree[0].content
+    assert.ok(saved.includes("Updated"))
+    return json({ sha: next })
+  }
+  if (p === "/git/commits") {
+    assert.deepEqual(data.parents, [base])
+    assert.equal(data.tree, next)
+    return json({ sha: next })
+  }
+  if (p === "/git/refs/heads/main") {
+    assert.equal(req.method(), "PATCH")
+    assert.deepEqual(data, { sha: next, force: false })
+    head = next
+    return json({})
+  }
+  if (p.endsWith("/dispatches")) {
+    assert.equal(data.ref, "main")
+    assert.equal(data.inputs.project, "demo")
+    return json({})
+  }
+  throw Error("Unexpected request " + path)
+})
+try {
+  await page.goto(origin + "#nodes")
+  await click("编辑")
+  await field.fill("Updated")
+  await click("预览差异")
+  await see("实际变更")
+  await click("保存并发布")
+  await click("取消")
+  assert.equal(await field.inputValue(), "Updated")
+  assert.equal(writes, 0)
+  await click("保存并发布")
+  await page.getByPlaceholder("github_pat_…").fill(key)
+  await pass.fill(password)
+  await submit()
+  await see("已提交")
+  assert.equal(writes, 3)
+  assert.ok((await storage()).includes("distributor:github"))
+  assert.ok(!(await storage()).includes(key) && !(await storage()).includes(password))
+  await see("Updated")
+  await page.getByRole("button", { name: /变更记录/ }).click()
+  await click("预览恢复")
+  await see("确认恢复并发布")
+  await page.reload()
+  await click("解锁")
+  await pass.fill(password + "2")
+  await submit()
+  await see("密码不正确")
+  await pass.fill(password)
+  await submit()
+  await see("锁定")
+  await click("发布任务")
+  await click("提交任务")
+  await see("已提交")
+  assert.equal(writes, 4)
+  await click("节点管理")
+  await click("编辑")
+  await field.fill("Draft")
+  head = base
+  await click("保存并发布")
+  await see("main 已更新")
+  assert.equal(writes, 4)
+  expired = true
+  await click("保存并发布")
+  await see("令牌无效")
+  assert.equal(await field.inputValue(), "Draft")
+  await page.setViewportSize({ width: 375, height: 740 })
+  await click("解锁")
+  await click("忘记令牌")
+  assert.equal(await storage(), "{}")
+  await click("连接 GitHub")
+  await page.getByRole("checkbox", { name: "在本机加密保存" }).uncheck()
+  expired = false
+  await page.getByPlaceholder("github_pat_…").fill(key)
+  await submit()
+  await see("锁定")
+  assert.equal(await storage(), "{}")
+  await click("锁定")
+  offline = true
+  await page.reload()
+  await see("正在显示缓存")
+  assert.deepEqual(errors, [])
+  console.log("Pages browser tests passed")
+} catch (e) {
+  console.log(errors, (await page.locator("body").innerText()).slice(-800))
+  throw e
+} finally {
+  await browser.close()
+}
