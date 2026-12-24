@@ -15,24 +15,20 @@ import {
   Search,
   CheckCircle2,
   CircleDashed,
-  BookOpen,
   ArrowUpRight,
   Activity,
   X,
   Copy,
   ChevronDown,
-  Menu,
-  Box,
   Cloud,
   ArrowRight,
 } from "lucide-vue-next"
 import Deployment from "./Deployment.vue"
-import Brand from "./Brand.vue"
 import Editor from "./Editor.vue"
 import { api, ApiError } from "./client"
 import TokenLogin from "./TokenLogin.vue"
 import {pages,actor,authorize,lock,forget,remembered,repository,startSession} from "./pages-session"
-import { base, catalog, date, short, endpoint, labels } from "./catalog"
+import { catalog, date, short, endpoint, labels } from "./catalog"
 import { allProjects, projectIDs, read, serialize, type Config, type Kind, type Files } from "./config"
 const tabs = [
   ["overview", "概览", LayoutDashboard],
@@ -45,7 +41,6 @@ const tabs = [
   ["system", "系统检查", Settings],
 ] as const
 const tab = ref("overview"),
-  menu = ref(false),
   busy = ref(false),
   err = ref(""),
   note = ref(""),
@@ -144,7 +139,6 @@ const metrics = computed(() => [
   },
 ])
 function reset() {
-  menu.value = false
   editor.value = undefined
   drawer.value = undefined
   pr.value = undefined
@@ -315,39 +309,24 @@ onUnmounted(() => {
 <template>
   <div class="admin">
     <TokenLogin v-if="pages" />
-    <aside class="side" :class="{ expanded: menu }">
-      <Brand /><span class="cap">工作空间</span>
-      <button
-        v-for="[id, label, icon] in tabs"
-        :key="id"
-        :class="{ active: tab === id }"
-        @click="go(id)"
-      >
-        <component :is="icon" />{{ label
-        }}<span class="count" v-if="id === 'changes' && metrics[2].number">{{
-          metrics[2].number
-        }}</span>
-      </button>
-      <div class="bottom">
-        <a :href="base+'docs/'"><BookOpen />使用文档 <ArrowUpRight /></a
-        ><a :href="base"><Box />公开目录 <ArrowUpRight /></a>
-        <div class="identity" v-if="state">
-          <span class="tile">{{ (pages?actor||"访客":state.actor)[0].toUpperCase() }}</span>
-          <div>
-            {{pages&&!actor?"浏览模式":"管理员"}}<small>{{ pages?actor||state.repo:state.actor }}</small>
-          </div>
+    <div class="workspace">
+      <div class="console-heading">
+        <div>
+          <h1>控制台</h1>
+          <p v-if="state" class="repo-info">{{state.repo}} <span>·</span>
+            {{state.local?'本地沙箱':'main'}} <code>{{short(state.base)}}</code>
+            <span>·</span> {{pages ? actor || '浏览模式' : state.actor}}
+          </p>
+        </div>
+        <div class="actions">
+          <button v-if="!editor" @click="execute(load)" :disabled="busy"><RefreshCw />刷新</button>
+          <button v-if="pages" :disabled="busy&&!actor" @click="login" :class="{primary:!actor}">{{actor?"锁定":remembered?"解锁":"连接 GitHub"}}</button>
         </div>
       </div>
-    </aside>
-    <div class="workspace">
-      <div class="top">
-        <button class="mobile" @click="menu = !menu"><Menu /></button><span class="crumb">管理工作台</span>
-        <ChevronRight class="crumb" /> <strong>{{ title }}</strong><span class="spacer"></span
-        ><span v-if="state" class="badge neutral"
-          >{{ state.local ? "本地沙箱" : "main" }} ·
-          {{ short(state.base) }}</span
-        ><button v-if="pages" :disabled="busy&&!actor" @click="login">{{actor?"锁定":remembered?"解锁":"连接 GitHub"}}</button><button v-if="!editor" @click="execute(load)" :disabled="busy">
-          <RefreshCw />刷新
+      <div class="console-tabs" role="navigation" aria-label="控制台功能">
+        <button v-for="[id,label,icon] in tabs" :key="id" :aria-current="tab===id?'page':undefined" @click="go(id)">
+          <component :is="icon" />{{label}}
+          <span class="count" v-if="id==='changes' && metrics[2].number">{{metrics[2].number}}</span>
         </button>
       </div>
       <main>
@@ -370,10 +349,8 @@ onUnmounted(() => {
           <template v-else>
             <div class="title">
               <div>
-                <h1>{{ title }}</h1>
-                <p class="sub">
-                  {{ state.repo }}　/　main　·　读取于 {{ date(state.now) }}
-                </p>
+                <h2>{{ title }}</h2>
+                <p class="sub">读取于 {{ date(state.now) }}</p>
               </div>
               <button
                 class="primary"

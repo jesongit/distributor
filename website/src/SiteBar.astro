@@ -1,29 +1,30 @@
 ---
-import { ArrowUpRight, Github, Sun, Moon, Monitor } from "lucide-vue-next"
+import { LayoutGrid, Menu, Sun, Moon } from "lucide-vue-next"
 import "./site.css"
-const { docs = false } = Astro.props
+const { docs = false, admin = false } = Astro.props
 const home = import.meta.env.BASE_URL.replace(/\/?$/, "/")
-const repo = import.meta.env.PUBLIC_REPO || "jesongit/distributor"
 ---
-<div class:list={["sitebar", { "docbar": docs }]}>
-  <a class="site-logo" href={home}><img width="34" height="34" src={home+"distributor.svg"} alt="" />Distributor</a>
-  <nav aria-label="主导航" class="site-tabs">
-    <a href={home+"#projects"} data-route="projects" aria-current={!docs ? "page" : undefined}>项目下载</a>
+<div class:list={["sitebar", { "docbar": docs, "adminbar": admin }]}>
+  <a class="site-logo" href={home}><img width="36" height="36" src={home+"distributor.svg"} alt="" />Distributor</a>
+  <nav aria-label="主导航" id="site-nav" class="site-tabs">
+    <a href={home+"#home"} data-route="home" aria-current={!docs && !admin ? "page" : undefined}>首页</a>
+    <a href={home+"#resources"} data-route="projects">资源中心</a>
     <a href={home+"#nodes"} data-route="nodes">分发节点</a>
-    <a href={home+"docs/"} aria-current={docs ? "page" : undefined}>文档</a>
+    <a href={home+"docs/"} aria-current={docs ? "page" : undefined}>使用文档</a>
   </nav>
   <div class="site-tools">
     <slot />
-    <a class="site-icon repo-icon" aria-label="GitHub 仓库" title="GitHub 仓库" href={"https://github.com/"+repo}><Github size={19}/></a>
     <div class="site-icon appearance" title="切换主题">
-      <Sun class="sun" size={19}/><Moon class="moon" size={18}/><Monitor class="auto" size={19}/>
+      <Sun class="sun" size={19}/><Moon class="moon" size={19}/>
       <select aria-label="颜色主题" id="color-mode">
         <option value="light">浅色</option>
         <option value="dark">深色</option>
         <option value="auto" selected>跟随系统</option>
       </select>
     </div>
-    <a class="site-admin" href={home+"admin/"}>管理后台<ArrowUpRight size={15}/></a>
+    <i class="separator"></i>
+    <a class="site-admin" href={home+"admin/"} aria-current={admin ? "page" : undefined}><LayoutGrid size={16}/>控制台</a>
+    <button class="site-menu" aria-label="导航菜单" aria-controls="site-nav" aria-expanded="false"><Menu size={21}/></button>
   </div>
 </div>
 <script>
@@ -44,9 +45,18 @@ const repo = import.meta.env.PUBLIC_REPO || "jesongit/distributor"
   })
   media.addEventListener('change',apply)
   window.addEventListener('pageshow',restore)
-  if (!document.querySelector('.docbar')) {
+  const menu = document.querySelector<HTMLButtonElement>('.site-menu')!
+  const nav = document.querySelector('.site-tabs')!
+  function toggle(open:boolean){
+    nav.classList.toggle("open",open)
+    menu.setAttribute("aria-expanded",String(open))
+  }
+  menu.addEventListener("click",()=>toggle(!nav.classList.contains("open")))
+  document.addEventListener("click",e=>{ if(!menu.contains(e.target as Node))toggle(false) })
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")toggle(false)})
+  if (!document.querySelector('.docbar,.adminbar')) {
     const activeTab = () => {
-      const current = location.hash === '#nodes' ? 'nodes' : 'projects'
+      const current = location.hash === "#nodes" ? "nodes" : /^#(resources|projects|project\/)/.test(location.hash) ? "projects" : "home"
       for (const a of document.querySelectorAll<HTMLAnchorElement>('.site-tabs a[data-route]')) {
         if (a.dataset.route === current) a.setAttribute('aria-current','page')
         else a.removeAttribute('aria-current')

@@ -38,14 +38,14 @@ let head = base,
   writes = 0,
   expired = false,
   offline = false
-const click = (name: string) =>
-  page.getByRole("button", { name, exact: true }).first().click()
+const click = (name: string) => page.getByRole("button", { name, exact: true }).first().click()
 const see = (value: string) => page.getByText(value, { exact: false }).first().waitFor()
 const submit = () => page.locator("dialog button[type=submit]").click()
 const field = page.getByLabel("显示名称")
 const pass = page.getByPlaceholder("至少 10 个字符")
 const storage = () => page.evaluate(() => JSON.stringify(localStorage))
-let publicTest = false, behind = false
+let publicTest = false,
+  behind = false
 const latest = {
   project: "demo",
   version: "v2",
@@ -60,12 +60,22 @@ await page.route("**/*", async (route) => {
     path = url.pathname
   const json = (json: unknown, status = 200) =>
     route.fulfill({ json, status, headers: { "access-control-allow-origin": site } })
-  if (["https://mirror.invalid","https://v4.invalid","https://v6.invalid"].includes(url.origin))
-    return json({ id: "test-server", projects: { demo: behind ? {...latest, revision:1} : latest } })
+  if (["https://mirror.invalid", "https://v4.invalid", "https://v6.invalid"].includes(url.origin))
+    return json({
+      id: "test-server",
+      projects: { demo: behind ? { ...latest, revision: 1 } : latest },
+    })
   if (url.origin === site && path.startsWith(prefix)) {
     if (path === prefix) return route.fulfill({ path: join(dir, "index.html") })
     if (path === prefix + "downloads.json")
-      return json({demo:{sha256:latest.sha256,count:2,main:{path:"data.zip",sources:[asset],size:4},original:{path:"data.zip",sources:[asset],size:4}}})
+      return json({
+        demo: {
+          sha256: latest.sha256,
+          count: 2,
+          main: { path: "data.zip", sources: [asset], size: 4 },
+          original: { path: "data.zip", sources: [asset], size: 4 },
+        },
+      })
     if (publicTest && path.startsWith(prefix + "api/v1/")) {
       const meta = (v: unknown) =>
         json({ payload: Buffer.from(JSON.stringify(v)).toString("base64") })
@@ -79,7 +89,11 @@ await page.route("**/*", async (route) => {
               id: "test-server",
               name: "Mirror",
               enabled: true,
-              endpoints: { dual: "https://mirror.invalid", ipv4:"https://v4.invalid", ipv6:"https://v6.invalid" },
+              endpoints: {
+                dual: "https://mirror.invalid",
+                ipv4: "https://v4.invalid",
+                ipv6: "https://v6.invalid",
+              },
               projects: ["demo"],
             },
           ],
@@ -108,15 +122,10 @@ await page.route("**/*", async (route) => {
       })
     if (path.endsWith("projects.json") || path.endsWith("nodes.json"))
       return json({
-        payload: Buffer.from('{"revision":1,"projects":[],"nodes":[]}').toString(
-          "base64",
-        ),
+        payload: Buffer.from('{"revision":1,"projects":[],"nodes":[]}').toString("base64"),
       })
     return route.fulfill({
-      path: join(
-        dir,
-        path.slice(prefix.length) + (path.endsWith("/") ? "index.html" : ""),
-      ),
+      path: join(dir, path.slice(prefix.length) + (path.endsWith("/") ? "index.html" : "")),
     })
   }
   assert.equal(url.origin, "https://api.github.com")
@@ -189,9 +198,12 @@ await page.route("**/*", async (route) => {
 try {
   await page.goto(origin + "#jobs")
   const workflow = page.getByRole("link", { name: "到 GitHub 运行" })
-  assert.equal(await workflow.getAttribute("href"), `https://github.com/${repo}/actions/workflows/publish.yml`)
+  assert.equal(
+    await workflow.getAttribute("href"),
+    `https://github.com/${repo}/actions/workflows/publish.yml`,
+  )
   await page.getByLabel("操作", { exact: true }).selectOption("dry-run")
-  assert.deepEqual(await page.locator("p code").allTextContents(), ["dry-run", "demo"])
+  assert.deepEqual(await page.locator(".panel p code").allTextContents(), ["dry-run", "demo"])
   assert.equal(await page.locator("dialog[open]").count(), 0)
   assert.equal(writes, 0)
   await click("节点管理")
@@ -276,54 +288,66 @@ try {
   publicTest = true
   await page.goto(site + prefix)
   await page.locator("#color-mode").selectOption("dark")
-  await page.getByRole("link",{name:"接入指南",exact:true}).click()
+  await page.getByRole("link", { name: "接入指南", exact: true }).click()
   await page.waitForURL(site + prefix + "docs/integration/")
   await page.getByRole("heading", { level: 1, name: "项目下载接入指南" }).waitFor()
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark")
-  assert.equal((await page.locator(".doc-links a[aria-current]").textContent())?.trim(), "项目下载接入指南")
+  assert.equal(
+    (await page.locator(".doc-links a[aria-current]").textContent())?.trim(),
+    "项目下载接入指南",
+  )
   await page.setViewportSize({ width: 360, height: 760 })
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.locator(".sl-menu-button").click()
   await page.locator(".doc-links a").filter({ hasText: "静态 API" }).click()
   await page.waitForURL(site + prefix + "docs/api/")
-  await page.locator('.site-tabs [data-route="nodes"]').click()
-  await see("https://mirror.invalid")
+  await page.locator(".sl-menu-button").click()
+  await page.locator(".doc-links a").filter({ hasText: "查看节点" }).click()
   await see("GitHub Releases")
-  assert.equal(await page.locator(".node-block").count(),2)
-  assert.equal(await page.locator(".node-block:first-child .addresses div").count(),3)
-  assert.equal(await page.locator(".originals .node-row .btn").getAttribute("href"),asset)
-  await page.getByLabel("网络类型").selectOption("ipv6")
+  assert.equal(await page.locator(".node-block").count(), 2)
+  assert.equal(await page.locator(".node-block:first-child .protocols span").count(), 3)
+  await click("详情")
+  await see("https://mirror.invalid")
+  await click("关闭")
+  await page.locator(".node-block").last().getByText("详情").click()
+  assert.equal(await page.locator(".node-row .btn").getAttribute("href"), asset)
+  await click("关闭")
+  await click("IPv6")
+  await click("详情")
   await page.locator('.node-row a[href^="https://v6.invalid/"]').waitFor()
-  assert.equal(await page.locator(".node-block").count(),1)
+  assert.equal(await page.locator(".node-block").count(), 1)
+  await click("关闭")
+  await click("导航菜单")
   await page.locator('.site-tabs [data-route="projects"]').click()
-  const download = page.getByRole("link",{name:"下载最新版"})
-  assert.equal(await download.getAttribute("href"), "https://mirror.invalid/projects/demo/v2/data.zip")
-  await click("GitHub")
-  assert.equal(await download.getAttribute("href"),asset)
-  await page.locator(".all-files").click()
-  await see("最新版 · v2")
-  await see("GitHub 备用下载")
-  const links = page.locator("section.panel a")
-  await click("检查绑定节点")
-  await page.locator("section.panel a[href^='https://mirror.invalid/']").first().waitFor()
-  assert.deepEqual(
-    await links.evaluateAll((list) => list.map((x) => x.getAttribute("href"))),
-    [
-      "https://mirror.invalid/projects/demo/v2/data.zip",
-      asset,
-      "https://mirror.invalid/projects/demo/v2/image.png",
-    ],
+  const download = page.getByRole("link", { name: "下载最新版" })
+  await click("下载")
+  assert.equal(
+    await download.getAttribute("href"),
+    "https://mirror.invalid/projects/demo/v2/data.zip",
   )
+  await page.getByRole("radio", { name: /GitHub/ }).check()
+  assert.equal(await download.getAttribute("href"), asset)
+  await page.getByRole("link", { name: "查看全部文件" }).click()
+  await see("最新版 · v2")
+  await click("检查绑定节点")
+  await click("选择镜像")
   await page.getByLabel("下载线路").selectOption("ipv4")
-  assert.equal(await links.first().getAttribute("href"), "https://v4.invalid/projects/demo/v2/data.zip")
+  assert.equal(await download.getAttribute("href"), "https://v4.invalid/projects/demo/v2/data.zip")
+  await click("关闭")
+  await page.locator(".file-entry").filter({ hasText: "image.png" }).getByRole("button").click()
+  assert.equal(await page.getByRole("radio", { name: /GitHub/ }).count(), 0)
+  assert.equal(
+    await download.getAttribute("href"),
+    "https://mirror.invalid/projects/demo/v2/image.png",
+  )
+  await click("关闭")
   behind = true
   await click("检查绑定节点")
   await see("版本落后")
-  await page.locator('.site-tabs [data-route="projects"]').click()
-  await page.reload()
-  await page.getByRole("button",{name:"GitHub",exact:true}).waitFor()
-  assert.equal(await download.getAttribute("href"),asset)
-  assert.equal(await page.getByRole("button",{name:"Mirror",exact:true}).isDisabled(),true)
+  await click("选择镜像")
+  assert.equal(await download.getAttribute("href"), asset)
+  assert.equal(await page.getByRole("radio", { name: /Mirror/ }).isDisabled(), true)
+  await click("关闭")
   await page.goto(site + prefix + "#deploy")
   await page.waitForURL(origin + "#deploy")
   await see("部署已登记的节点")

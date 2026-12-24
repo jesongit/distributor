@@ -1,5 +1,24 @@
 ---
+import SiteBar from "../../SiteBar.astro"
 import Admin from "../../Admin.vue"
 import "../../style.css"
 ---
-<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><link rel="icon" href={import.meta.env.BASE_URL.replace(/\/?$/, "/")+"distributor.svg"} type="image/svg+xml"/><title>管理工作台 · Distributor</title></head><body><Admin client:only="vue" /></body></html>
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <link rel="icon" href={import.meta.env.BASE_URL.replace(/\/?$/, "/")+"distributor.svg"} type="image/svg+xml"/>
+    <title>控制台 · Distributor</title>
+    <script is:inline>
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem("starlight-theme") ||
+          (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      } catch {}
+    </script>
+  </head>
+  <body class="console-page">
+    <header class="site-top"><SiteBar admin /></header>
+    <Admin client:only="vue" />
+  </body>
+</html>

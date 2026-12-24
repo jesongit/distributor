@@ -1,7 +1,6 @@
 ---
 import Public from "../Public.vue"
 import SiteBar from "../SiteBar.astro"
-import "../style.css"
 import "../public.css"
 const home = import.meta.env.BASE_URL.replace(/\/?$/, "/")
 ---
@@ -12,7 +11,7 @@ const home = import.meta.env.BASE_URL.replace(/\/?$/, "/")
     <meta name="viewport" content="width=device-width,initial-scale=1"/>
     <link rel="icon" href={home+"distributor.svg"} type="image/svg+xml"/>
     <meta name="description" content="查看最新项目版本、下载已发布文件，检测镜像节点并查阅接入指南。"/>
-    <title>Distributor · 资源分发</title>
+    <title>Distributor · 开源资源分发网络</title>
     <script is:inline>
       try {
         document.documentElement.dataset.theme = localStorage.getItem("starlight-theme") ||

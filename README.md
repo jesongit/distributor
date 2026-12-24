@@ -18,7 +18,7 @@
 
 接入自己的项目时，请看[项目下载接入指南](https://cdn.pid.im/docs/integration/)、[静态 API](https://cdn.pid.im/docs/api/)和[联调示例](examples/download.mjs)。运行 `node examples/download.mjs` 列出已发布的项目，按项目 ID 查询绑定节点，再按清单选择文件。节点可绑定全部启用项目或指定项目。
 
-[公开目录](https://cdn.pid.im/)只展示最新版。项目卡片可切换下载来源或打开「全部文件」。页面优先选择已就绪的节点，GitHub Releases 原始附件提供备用直链。解压生成的单个文件只能通过节点获取。
+[公开目录](https://cdn.pid.im/)只展示最新版。点击卡片的「下载」切换下载来源，点击项目名称打开完整文件列表。页面优先选择已就绪的节点，GitHub Releases 原始附件提供备用直链。解压生成的单个文件只能通过节点获取。
 
 [项目管理](https://cdn.pid.im/admin/#projects)可设置「仅保留最新版」「保留最近 N 个版本」或「永久保留」。默认只保留最新版。Agent v0.2.0 起，成功切换后自动清理过期版本，保留仍被引用的压缩包和文件。失败时继续服务上一份可用快照。已停用的项目不主动清理。详情见[升级与保留策略](docs/QUICKSTART.md#升级与保留策略)。
 
@@ -57,7 +57,7 @@ npm --prefix website run start
 
 [公开目录](http://127.0.0.1:18770/) · [模拟登录](http://127.0.0.1:18770/login) · [节点状态](http://127.0.0.1:18771/status.json) · [固定下载](http://127.0.0.1:18771/projects/demo/r2/catalog.json)
 
-沙箱仅监听 IPv4 回环，使用 out 下的临时 Git 工作副本和一次性签名密钥。启动后检查项目「星图资源示例」，点击「全部文件」「检查绑定节点」「检测文件」。r2 的 catalog.json 长度 55 字节，SHA-256 为 `0348843a31f07fc473e6af814492d9779a2d4226d3ea287ec7d6e6a7383bab7f`。Ctrl+C 停止。后台演示可在根目录 PowerShell 运行 `New-Item -ItemType File out/stop-demo` 停止。无需线上凭据，也不会写远程仓库。重新演示可直接运行 `npm --prefix website run demo`。
+沙箱仅监听 IPv4 回环，使用 out 下的临时 Git 工作副本和一次性签名密钥。启动后检查项目「星图资源示例」，点击项目名称，再点击「检查绑定节点」「选择镜像」「检测文件」。r2 的 catalog.json 长度 55 字节，SHA-256 为 `0348843a31f07fc473e6af814492d9779a2d4226d3ea287ec7d6e6a7383bab7f`。Ctrl+C 停止。后台演示可在根目录 PowerShell 运行 `New-Item -ItemType File out/stop-demo` 停止。无需线上凭据，也不会写远程仓库。重新演示可直接运行 `npm --prefix website run demo`。
 
 运行 `npm --prefix website run e2e` 在独立端口从空目录自动完成 PR、Agent 拉取与下载验收。默认使用 Windows 标准安装路径下的 Chrome，其他环境设置 CHROME_PATH。查看[验收记录](docs/ACCEPTANCE.md)、[移动端截图](docs/evidence/mobile.png)和[开发计划](docs/DEVELOPMENT_PLAN.md)。
 

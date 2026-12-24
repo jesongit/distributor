@@ -20,5 +20,6 @@ const links = [
   <div class="doc-caption">相关资源</div>
   {links.map(({href, label, icon: Icon}) =>
     <a href={href}><Icon size={17}/>{label}{href.startsWith("https:") && <ExternalLink size={13}/>}</a>)}
-  <a class="mobile-admin" href={base+"admin/"}><ExternalLink size={17}/>管理后台</a>
+  <a class="mobile-admin" href={base+"#resources"}>资源中心<ExternalLink size={13}/></a>
+  <a class="mobile-admin" href={base+"admin/"}><ExternalLink size={17}/>控制台</a>
 </div>

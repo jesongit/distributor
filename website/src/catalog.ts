@@ -6,9 +6,7 @@ export async function metadata(path: string) {
   if (!r.ok) throw Error("目录暂不可读 · HTTP " + r.status)
   const env = await r.json()
   return JSON.parse(
-    new TextDecoder().decode(
-      Uint8Array.from(atob(env.payload), (x) => x.charCodeAt(0)),
-    ),
+    new TextDecoder().decode(Uint8Array.from(atob(env.payload), (x) => x.charCodeAt(0))),
   )
 }
 export function catalog() {
@@ -17,16 +15,14 @@ export function catalog() {
     states = ref<Config>({}),
     loading = ref(false),
     error = ref(""),
+    elapsed = ref<Record<string, number>>({}),
     testing = ref(false)
   let control = new AbortController()
   async function refresh() {
     loading.value = true
     error.value = ""
     try {
-      const [p, n] = await Promise.all([
-        metadata("projects.json"),
-        metadata("nodes.json"),
-      ])
+      const [p, n] = await Promise.all([metadata("projects.json"), metadata("nodes.json")])
       if (p.revision !== n.revision) throw Error("正在切换目录，请稍后刷新")
       index.value = p
       nodes.value = n.nodes
@@ -47,7 +43,14 @@ export function catalog() {
     const v = s.projects?.[id]
     if (!v) return "待同步"
     if (v.revision < ref.revision) return "版本落后"
-    if (v.revision === ref.revision && v.sha256 === ref.sha256 && v.version===ref.version && v.project===id && v.path===ref.path) return "已就绪"
+    if (
+      v.revision === ref.revision &&
+      v.sha256 === ref.sha256 &&
+      v.version === ref.version &&
+      v.project === id &&
+      v.path === ref.path
+    )
+      return "已就绪"
     return "版本不符"
   }
   async function probe(urls: string[]) {
@@ -61,13 +64,12 @@ export function catalog() {
           const u = queue.pop()!,
             url = u.replace(/\/$/, "") + "/status.json"
           if (location.protocol === "https:" && url.startsWith("http:")) {
-            states.value[u] = {error: "HTTPS 页面无法检测 HTTP 入口，请用 curl 验证"}
+            states.value[u] = { error: "HTTPS 页面无法检测 HTTP 入口，请用 curl 验证" }
             continue
           }
-          const signal = AbortSignal.any([
-            control.signal,
-            AbortSignal.timeout(5000),
-          ])
+          const signal = AbortSignal.any([control.signal, AbortSignal.timeout(5000)])
+          const start = performance.now()
+          delete elapsed.value[u]
           try {
             const r = await fetch(url, {
               signal,
@@ -80,6 +82,7 @@ export function catalog() {
               : {
                   error: r.status === 404 ? "缺少状态文件" : "HTTP " + r.status,
                 }
+            if (r.ok) elapsed.value[u] = Math.round(performance.now() - start)
           } catch {
             let msg = signal.aborted ? "超时" : "网络失败"
             if (!signal.aborted)
@@ -104,6 +107,7 @@ export function catalog() {
     index,
     nodes,
     states,
+    elapsed,
     error,
     loading,
     refresh,
@@ -122,10 +126,8 @@ export const size = (n: number) =>
       ? (n / 1024).toFixed(1) + " KB"
       : (n / 1048576).toFixed(1) + " MB"
 export const short = (s?: string) => (s ? s.slice(0, 10) : "—")
-export const endpoint = (n: Config) =>
-  Object.entries(n.endpoints) as [string, string][]
-export const route = (path: string) =>
-  path.split("/").map(encodeURIComponent).join("/")
+export const endpoint = (n: Config) => Object.entries(n.endpoints) as [string, string][]
+export const route = (path: string) => path.split("/").map(encodeURIComponent).join("/")
 export const labels: Record<string, string> = {
   ipv4: "IPv4",
   ipv6: "IPv6",
@@ -146,15 +148,26 @@ export const labels: Record<string, string> = {
 }
 
 // A ZIP member does not share the size or digest of its source archive.
-export function releaseAsset(file:Config):string|undefined{
-  if(file.archive || !Array.isArray(file.sources))return
-  return file.sources.find((value:unknown)=>{
-    if(typeof value!=="string" || !/^https:\/\/github\.com\/[a-zA-Z0-9-]+\/[\w.-]+\/releases\/download\/[^/?#\\\s]+\/[^/?#\\\s]+$/.test(value))return false
-    try{
-      return value.split("/").slice(3).every(part=>{
-        const decoded=decodeURIComponent(part)
-        return decoded!=="." && decoded!==".." && !/[\\/\x00-\x1f]/.test(decoded)
-      })
-    }catch{return false}
+export function releaseAsset(file: Config): string | undefined {
+  if (file.archive || !Array.isArray(file.sources)) return
+  return file.sources.find((value: unknown) => {
+    if (
+      typeof value !== "string" ||
+      !/^https:\/\/github\.com\/[a-zA-Z0-9-]+\/[\w.-]+\/releases\/download\/[^/?#\\\s]+\/[^/?#\\\s]+$/.test(
+        value,
+      )
+    )
+      return false
+    try {
+      return value
+        .split("/")
+        .slice(3)
+        .every((part) => {
+          const decoded = decodeURIComponent(part)
+          return decoded !== "." && decoded !== ".." && !/[\\/\x00-\x1f]/.test(decoded)
+        })
+    } catch {
+      return false
+    }
   })
 }

@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef } from "vue"
 import {
-  ArrowUpRight,
-  ArrowRight,
-  ArrowLeft,
   Download,
   Package,
   Server,
@@ -11,23 +8,26 @@ import {
   Search,
   BookOpen,
   Copy,
-  FileArchive,
-  AppWindow,
   Github,
-  Layers3,
   Cloud,
   Check,
-  ChevronRight,
-  Files,
-  Globe,
+  Network,
+  Folder,
+  LayoutGrid,
+  FileText,
+  X,
 } from "lucide-vue-next"
-import { base, catalog, metadata, releaseAsset, size, endpoint, labels } from "./catalog"
+import Globe from "./Globe.vue"
+import { base, catalog, metadata, releaseAsset, endpoint, labels } from "./catalog"
 import { downloadSummary, downloadURL } from "./downloads"
 import type { Config } from "./config"
-defineProps<{ repo: string }>()
-const { index, nodes, error, loading, refresh, probe, testing, cancel, result } = catalog()
-const section = ref("projects")
+const props = defineProps<{ repo: string }>()
+const { index, nodes, error, loading, refresh, probe, testing, cancel, result, elapsed } = catalog()
+const size = (n: number) =>
+  n >= 1e6 ? (n / 1e6).toFixed(2) + " MB" : n >= 1000 ? (n / 1000).toFixed(1) + " KB" : n + " B"
+const section = ref("home")
 const filter = ref("")
+const category = ref("")
 const family = ref("")
 const project = ref("")
 const current = ref<Config>()
@@ -35,7 +35,6 @@ const fileFilter = ref("")
 const fileCount = ref(50)
 const manifest = shallowRef<Config>()
 const summaries = ref<Record<string, Config>>({})
-const preferred = ref<Record<string, string>>({})
 const message = ref("")
 const busy = ref(false)
 const activeProjects = computed<Config[]>(() =>
@@ -48,15 +47,33 @@ const routes = (n: Config) =>
   endpoint(n)
     .filter(([, u]) => u)
     .sort(([a], [b]) => ["dual", "ipv4", "ipv6"].indexOf(a) - ["dual", "ipv4", "ipv6"].indexOf(b))
-const github = { id: "@github", name: "GitHub", type: "github" }
+const github = { id: "@github", name: "GitHub Releases", type: "github" }
 const icon = (n: Config) => (n.type === "github" ? Github : n.type === "s3" ? Cloud : Server)
-const fileIcon = (f?: Config) =>
-  f?.group === "installer" || /\.(exe|msi|apk|dmg)$/i.test(f?.path)
-    ? AppWindow
-    : /\.(zip|rar|7z|tar|gz)$/i.test(f?.path)
-      ? FileArchive
-      : Package
 const bound = (p: Config) => mirrors.value.filter((n) => n.projects.includes(p.id))
+const isApp = (p: Config) => {
+  const f = summaries.value[p.id]?.main
+  return f?.group === "installer" || /\.(exe|msi|apk|dmg|deb|pkg|rpm|appimage)$/i.test(f?.path)
+}
+const art = (p: Config) => base + (isApp(p) ? "application.svg" : "dataset.svg")
+const descriptions: Record<string, string> =
+  props.repo === "jesongit/distributor"
+    ? {
+        toolbox: "星布谷地桌面助手，支持图鉴查询、截图录入与市场报价。",
+        data: "星布谷地游戏资料，包含物品、图鉴、友邻和图片资源索引。",
+      }
+    : {}
+const describe = (p: Config) =>
+  p.description || descriptions[p.id] || summaries.value[p.id]?.main?.path || p.id
+const includes = (s: string) => s.toLowerCase().includes(filter.value.trim().toLowerCase())
+const cards = computed(() =>
+  activeProjects.value
+    .filter(
+      (p) =>
+        (!category.value || category.value === (isApp(p) ? "应用" : "数据集")) &&
+        includes([p.name, p.id, describe(p)].join(" ")),
+    )
+    .sort((a, b) => Number(isApp(b)) - Number(isApp(a))),
+)
 function source(n: Config, p: Config, network = "") {
   const entries = routes(n).filter(([k]) => !network || network === k)
   const best = entries.find(([, u]) => result(n, u, p.id, p.latest) === "已就绪")
@@ -69,25 +86,18 @@ function source(n: Config, p: Config, network = "") {
         : "无此线路"
   return { n, url: best?.[1] || "", network: best?.[0], status }
 }
-const cards = computed(() =>
-  activeProjects.value
-    .filter((p) => (p.name + p.id).toLowerCase().includes(filter.value.trim().toLowerCase()))
-    .map((p) => {
-      const summary = summaries.value[p.id]
-      const file = summary?.main
-      const choices = bound(p).map((n) => {
-        const s = source(n, p)
-        return { n, status: s.status, url: file && s.url ? downloadURL(s.url, p.latest, file) : "" }
-      })
-      const original = file && releaseAsset(file)
-      if (original) choices.push({ n: github, status: "原始附件", url: original })
-      const selected =
-        choices.find((s) => s.url && s.n.id === preferred.value[p.id]) || choices.find((s) => s.url)
-      return { p, file, choices, selected, count: summary?.count }
-    }),
-)
+function readyCount(p: Config) {
+  return bound(p).filter((n) => source(n, p).url).length
+}
 const shown = computed(() =>
   activeProjects.value.filter((p) => !project.value || p.id === project.value),
+)
+const originals = computed(() =>
+  shown.value.flatMap((p) => {
+    const file = summaries.value[p.id]?.original
+    const url = file && releaseAsset(file)
+    return url ? [{ p, file, url, status: "原始附件" }] : []
+  }),
 )
 const groups = computed(() =>
   mirrors.value
@@ -105,21 +115,83 @@ const groups = computed(() =>
             status: s.status,
           }
         })
-      return { n, addresses, items }
+      const ms = addresses.map(([, url]) => elapsed.value[url]).filter((v) => v != null)
+      const ready = items.filter((t) => t.status === "已就绪").length
+      const status = !items.length
+        ? "暂无项目"
+        : ready === items.length
+          ? "已就绪"
+          : testing.value
+            ? "检测中"
+            : ready
+              ? "部分就绪"
+              : items[0].status
+      return { n, addresses, items, ms: ms.length ? Math.min(...ms) : null, status }
     })
-    .filter((g) => g.addresses.length && (!project.value || g.items.length)),
+    .filter(
+      (g) =>
+        g.addresses.length &&
+        (!project.value || g.items.length) &&
+        includes(
+          [g.n.name, g.n.id, g.n.region, g.n.type, ...g.addresses.map((a) => a[1])].join(" "),
+        ),
+    ),
 )
-const originals = computed(() =>
-  shown.value.flatMap((p) => {
-    const file = summaries.value[p.id]?.original
-    const url = file && releaseAsset(file)
-    return url ? [{ p, file, url }] : []
-  }),
+const rows = computed(() => {
+  const list = groups.value.slice()
+  if (!family.value && originals.value.length && includes(github.name))
+    list.push({ n: github, addresses: [], items: originals.value, ms: null, status: "原始附件" })
+  return list
+})
+type Row = (typeof rows.value)[number]
+const markers = [
+  [60, 60],
+  [21, 11],
+  [30, 80],
+  [57, 24],
+  [15, 55],
+]
+const dialog = ref<HTMLDialogElement>()
+const detailId = ref("")
+const nodeDetails = computed(() => rows.value.find((g) => g.n.id === detailId.value))
+const item = shallowRef<{ p: Config; file: Config }>()
+const preferred = ref("")
+const routeChoice = ref("")
+const options = computed(() => {
+  if (!item.value) return []
+  const { p, file } = item.value
+  const list = bound(p).map((n) => {
+    const s = source(n, p, routeChoice.value)
+    return {
+      n,
+      url: s.url ? downloadURL(s.url, p.latest, file) : "",
+      status: s.status,
+      network: s.network ? labels[s.network] : "",
+      ms: elapsed.value[s.url],
+    }
+  })
+  const original = releaseAsset(file)
+  if (original)
+    list.push({ n: github, url: original, status: "原始附件", network: "原始附件", ms: 0 })
+  return list
+})
+const selected = computed(
+  () =>
+    options.value.find((s) => s.n.id === preferred.value && s.url) ||
+    options.value.find((s) => s.url),
 )
-const connections = computed(() =>
-  current.value ? bound(current.value).map((n) => source(n, current.value!, family.value)) : [],
-)
-const ready = computed(() => connections.value.filter((s) => s.url))
+function nodeInfo(g: Row) {
+  item.value = undefined
+  detailId.value = g.n.id
+  dialog.value?.showModal()
+}
+function choose(p: Config, file: Config) {
+  if (!file) return
+  detailId.value = routeChoice.value = preferred.value = ""
+  item.value = { p, file }
+  dialog.value?.showModal()
+}
+
 const checks = ref<Record<string, string>>({})
 const copied = ref("")
 async function head(url: string, file: Config) {
@@ -155,12 +227,7 @@ const matching = computed(() => {
   const q = fileFilter.value.trim().toLowerCase()
   return q ? files.value.filter((f) => f.path.toLowerCase().includes(q)) : files.value
 })
-const visibleFiles = computed<Config[]>(() =>
-  matching.value.slice(0, fileCount.value).map((f) => ({
-    ...f,
-    mirrors: ready.value.map((s) => ({ ...s, href: downloadURL(s.url, current.value!.latest, f) })),
-  })),
-)
+
 const requests = new Map<string, Promise<Config>>()
 function loadManifest(p: Config) {
   const path = p.latest.path
@@ -220,7 +287,14 @@ async function selectTab() {
     location.replace(base + "admin/#deploy")
     return
   }
-  section.value = hash === "nodes" ? "nodes" : "projects"
+  dialog.value?.close()
+  category.value = project.value = filter.value = ""
+  section.value =
+    hash === "nodes"
+      ? "nodes"
+      : hash === "resources" || hash.startsWith("projects")
+        ? "resources"
+        : "home"
   current.value = hash.startsWith("projects/")
     ? activeProjects.value.find((p) => p.id === hash.slice(9))
     : undefined
@@ -230,6 +304,7 @@ async function selectTab() {
   fileCount.value = 50
   busy.value = false
   window.scrollTo(0, 0)
+  if (current.value) project.value = current.value.id
   if (!current.value?.latest) {
     if (current.value) message.value = "此项目暂未发布。"
     return
@@ -261,229 +336,379 @@ onUnmounted(() => {
   window.removeEventListener("hashchange", selectTab)
 })
 </script>
+
 <template>
-  <main class="wrap public">
-    <section class="mast" v-if="!current && section === 'projects'">
-      <div class="mast-text">
-        <div class="kicker"><Layers3 /> 资源分发中心</div>
-        <h1>下载最新版本</h1>
-        <p>自动选择就绪节点，也可手动切换下载来源。</p>
-        <div class="actions">
-          <a href="#nodes" class="btn guide"><Globe />查看节点<ArrowRight /></a>
-          <a class="btn manual" :href="base + 'docs/integration/'"><BookOpen />接入指南</a>
+  <main>
+    <section v-if="section === 'home'" class="hero">
+      <div class="wrap">
+        <div class="intro">
+          <div class="state">
+            <i class="dot"></i>{{ mirrors.length }} 个分发节点<b></b
+            ><a href="#nodes" class="sub">实时状态</a>
+          </div>
+          <h1>
+            让资源分发<span
+              >更简单<svg viewBox="0 0 170 12" preserveAspectRatio="none">
+                <path d="M1 9Q75 -3 168 6Q89 3 2 12Z" fill="#6493ff" opacity=".68" /></svg
+            ></span>
+          </h1>
+          <p class="lead">
+            轻量、开源的多节点资源分发平台。一次发布，让应用、数据集与静态文件在多个镜像间自动同步。
+          </p>
+          <div class="actions">
+            <a href="#resources" class="btn primary"><Package />浏览资源</a>
+            <a :href="base + 'docs/integration/'" class="btn"><BookOpen />接入指南</a>
+          </div>
+        </div>
+        <div class="network">
+          <Globe />
+          <button
+            v-for="(g, i) in rows.slice(0, markers.length)"
+            :key="g.n.id"
+            class="nodeflag"
+            :style="{ left: markers[i][0] + '%', top: markers[i][1] + '%' }"
+            @click="nodeInfo(g)"
+          >
+            <i class="dot" :class="{ unknown: g.ms === null }"></i
+            >{{ g.n.type === "github" ? "GitHub" : g.n.name }}
+            <span>{{ g.ms != null ? g.ms + " ms" : g.status }}</span>
+          </button>
         </div>
       </div>
-      <img class="network-art" :src="base + 'network.svg'" alt="" width="560" height="300" />
     </section>
-    <div v-if="error" class="alert">{{ error }} <button @click="start">重试</button></div>
-    <p v-else-if="loading">正在读取公开目录…</p>
-    <div v-else-if="current" class="file-view">
-      <a href="#projects"><ArrowLeft />项目下载</a>
-      <div class="title">
-        <h1>{{ current.name }}</h1>
-        <span class="badge" v-if="current.latest">最新版 · {{ current.latest.version }}</span>
+    <div class="wrap" :class="{ page: section !== 'home' }">
+      <div v-if="error" class="notice">
+        {{ error }} <button class="blue" @click="start">重试</button>
       </div>
-      <p v-if="current.description">{{ current.description }}</p>
-      <div class="actions">
-        <select aria-label="下载线路" v-model="family">
+      <p v-else-if="loading" class="sub space">正在读取资源目录…</p>
+      <template v-else>
+        <template v-if="current">
+          <div class="crumb"><a href="#resources">资源中心</a> / {{ current.id }}</div>
+          <div class="detailtop">
+            <img class="projecticon" :src="art(current)" alt="" />
+            <div>
+              <h1>{{ current.name }}</h1>
+              <p class="muted">{{ describe(current) }}</p>
+            </div>
+          </div>
+          <section class="panel pad">
+            <div class="row wrapline">
+              <div class="flex wrapline">
+                <h3>发布文件</h3>
+                <span class="tag" v-if="current.latest">最新版 · {{ current.latest.version }}</span>
+              </div>
+              <button class="btn small" @click="inspect" :disabled="testing">
+                <Activity />检查绑定节点
+              </button>
+            </div>
+            <div class="filter">
+              <p class="sub">
+                {{ readyCount(current) }} 个可用节点 · {{ matching.length.toLocaleString() }} 个文件
+              </p>
+              <label class="search"
+                ><Search /><input
+                  type="search"
+                  v-model="fileFilter"
+                  @input="fileCount = 50"
+                  placeholder="搜索文件路径"
+              /></label>
+            </div>
+            <p v-if="busy" class="sub">正在读取文件清单…</p>
+            <p v-if="message" role="alert">
+              {{ message }}
+              <button v-if="current.latest" class="blue" @click="selectTab">重试</button>
+            </p>
+            <div
+              class="row listline file-entry"
+              v-for="f in matching.slice(0, fileCount)"
+              :key="f.path"
+            >
+              <div class="flex wraptext">
+                <FileText /><strong>{{ f.path }}</strong>
+              </div>
+              <div class="flex gap">
+                <span class="mono dim">{{ size(f.size) }}</span>
+                <button class="btn small" @click="choose(current, f)">选择镜像</button>
+              </div>
+            </div>
+            <p v-if="!busy && manifest && !matching.length" class="empty">没有匹配的文件</p>
+            <button
+              v-if="matching.length > fileCount"
+              class="btn small space"
+              @click="fileCount += 50"
+            >
+              显示更多文件
+            </button>
+          </section>
+        </template>
+        <section v-else-if="section !== 'nodes'" :class="{ section: section === 'home' }">
+          <div class="row sectionhead" v-if="section === 'home'">
+            <div class="flex">
+              <h2>分发资源</h2>
+              <span class="tag">{{ activeProjects.length }}</span>
+            </div>
+            <a class="link blue" href="#resources"><LayoutGrid />全部资源</a>
+          </div>
+          <template v-else>
+            <h1 class="title">资源中心</h1>
+            <p class="introtext">浏览应用与数据集，下载最新版本或查看全部文件。</p>
+            <div class="filter">
+              <div class="tabs">
+                <button
+                  v-for="t in ['', '应用', '数据集']"
+                  :key="t"
+                  class="tab"
+                  :class="{ on: category === t }"
+                  @click="category = t"
+                >
+                  {{ t || "全部" }}
+                </button>
+              </div>
+              <label class="search"
+                ><Search /><input v-model="filter" type="search" placeholder="搜索项目名称或 ID"
+              /></label>
+            </div>
+          </template>
+          <div class="cards">
+            <div v-for="p in cards" :key="p.id" class="card">
+              <div class="top">
+                <img :src="art(p)" alt="" class="projecticon" />
+                <div class="grow">
+                  <div class="flex wrapline">
+                    <h3>
+                      <a class="all-files" :href="'#projects/' + p.id">{{ p.name }}</a>
+                    </h3>
+                    <span class="tag">{{ p.latest?.version || "待发布" }}</span>
+                  </div>
+                  <p class="desc">{{ describe(p) }}</p>
+                </div>
+              </div>
+              <div class="bottom">
+                <div class="meta">
+                  <span><Network />{{ readyCount(p) }} 个节点</span>
+                  <span v-if="summaries[p.id]?.main"
+                    ><Package />{{ size(summaries[p.id].main.size) }}</span
+                  >
+                </div>
+                <button
+                  v-if="summaries[p.id]?.main"
+                  class="btn small"
+                  @click="choose(p, summaries[p.id].main)"
+                >
+                  <Download />下载
+                </button>
+                <a v-else-if="p.latest" class="btn small" :href="'#projects/' + p.id"
+                  ><Folder />查看文件</a
+                >
+              </div>
+            </div>
+            <div v-if="!cards.length" class="empty">未找到匹配的资源。请换一个名称或分类。</div>
+          </div>
+        </section>
+        <section
+          v-if="section !== 'resources' || current"
+          :class="{ section: section !== 'nodes' }"
+        >
+          <template v-if="section === 'nodes'">
+            <h1 class="title">分发节点</h1>
+            <p class="introtext">选择节点查看绑定项目和下载地址。响应时间由当前浏览器测得。</p>
+            <div class="filter">
+              <div class="tabs">
+                <button
+                  class="tab"
+                  v-for="t in ['', 'ipv4', 'ipv6', 'dual']"
+                  :key="t"
+                  :class="{ on: t === family }"
+                  @click="family = t"
+                >
+                  {{ labels[t] || "全部" }}
+                </button>
+              </div>
+              <select class="field" v-model="project" aria-label="选择项目">
+                <option value="">全部项目</option>
+                <option v-for="p in activeProjects" :key="p.id" :value="p.id">{{ p.name }}</option>
+              </select>
+              <label class="search"
+                ><Search /><input type="search" v-model="filter" placeholder="搜索节点或域名"
+              /></label>
+              <button class="btn small" @click="testing ? cancel() : inspect()">
+                <Activity />{{ testing ? "取消检测" : "重新检测" }}
+              </button>
+            </div>
+          </template>
+          <div class="row sectionhead" v-else>
+            <div class="flex">
+              <h2>{{ current ? "下载来源" : "分发节点" }}</h2>
+              <span class="tag">{{ groups.length }}</span>
+            </div>
+            <a class="link blue" href="#nodes"><Activity />查看节点</a>
+          </div>
+          <div class="panel tablebox">
+            <table>
+              <thead>
+                <tr>
+                  <th>节点名称</th>
+                  <th class="hide-sm">类型</th>
+                  <th>网络协议</th>
+                  <th>同步状态</th>
+                  <th class="hide-xs">响应时间</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="node-block" v-for="g in rows" :key="g.n.id">
+                  <td>
+                    <button class="cellname" @click="nodeInfo(g)">
+                      <span class="servericon"><component :is="icon(g.n)" /></span>{{ g.n.name }}
+                      <span class="hide-xs" v-if="g.n.region">{{ g.n.region }}</span>
+                    </button>
+                  </td>
+                  <td class="hide-sm muted">{{ labels[g.n.type] || "GitHub" }}</td>
+                  <td>
+                    <div class="flex protocols">
+                      <span v-if="!g.addresses.length" class="tag gray">HTTPS</span>
+                      <span v-for="[k] in g.addresses" class="tag" :key="k">{{ labels[k] }}</span>
+                    </div>
+                  </td>
+                  <td>
+                    <span
+                      class="state"
+                      :class="{
+                        paused: g.n.type === 'github',
+                        pending: g.status !== '已就绪' && g.n.type !== 'github',
+                      }"
+                      ><i class="dot"></i>{{ g.status }}</span
+                    >
+                  </td>
+                  <td class="hide-xs">
+                    <div class="flex mono" v-if="g.ms !== null">
+                      <div class="meter">
+                        <i
+                          :style="{
+                            width: Math.max(10, 100 - g.ms * 0.15) + '%',
+                            background: g.ms > 500 ? '#edac44' : 'var(--green)',
+                          }"
+                        ></i>
+                      </div>
+                      {{ g.ms }} ms
+                    </div>
+                    <span v-else>—</span>
+                  </td>
+                  <td><button class="blue" @click="nodeInfo(g)">详情</button></td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="empty" v-if="!rows.length">暂时没有符合条件的节点</div>
+          </div>
+        </section>
+      </template>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap row">
+      <div class="flex gap">
+        <a class="brand" :href="base"
+          ><img :src="base + 'distributor.svg'" alt="" width="26" height="26" />Distributor</a
+        >
+        <span class="tiny">目录版本 {{ index.revision ? "r" + index.revision : "—" }}</span>
+      </div>
+      <div class="flex hgap">
+        <a :href="base + 'docs/'">使用文档</a><a :href="base + 'docs/api/'">静态 API</a
+        ><a :href="'https://github.com/' + repo">GitHub</a>
+      </div>
+    </div>
+  </footer>
+  <dialog ref="dialog" aria-labelledby="modal-title" @click.self="dialog?.close()">
+    <div class="row modalheader">
+      <h2 id="modal-title">{{ item ? item.p.name + " · 选择镜像" : nodeDetails?.n.name }}</h2>
+      <button class="icon" aria-label="关闭" @click="dialog?.close()"><X /></button>
+    </div>
+    <div v-if="item" class="modalbody">
+      <div class="flex gap">
+        <img class="projecticon" :src="art(item.p)" alt="" />
+        <div class="grow">
+          <strong class="wraptext">{{ item.file.path }}</strong>
+          <p class="sub">{{ item.p.latest.version }} · {{ size(item.file.size) }}</p>
+        </div>
+      </div>
+      <div class="row space">
+        <strong>下载来源</strong>
+        <select v-model="routeChoice" class="field" aria-label="下载线路">
           <option value="">自动选择线路</option>
           <option value="dual">双栈</option>
           <option value="ipv4">IPv4</option>
           <option value="ipv6">IPv6</option>
         </select>
-        <button :disabled="testing" @click="inspect"><Activity />检查绑定节点</button>
       </div>
-      <div class="connections">
-        <span v-for="s in connections" :key="s.n.id" :class="{ online: s.url }">
-          <component :is="icon(s.n)" />{{ s.n.name }} ·
-          {{ s.network ? labels[s.network] : s.status }}
-        </span>
-        <span v-if="summaries[current.id]?.original"><Github />GitHub · 原始附件</span>
-      </div>
-      <p v-if="busy">正在读取文件清单…</p>
-      <p v-if="message" role="alert">{{ message }} <button @click="selectTab">重试</button></p>
-      <div class="title tools" v-if="manifest">
-        <h2>
-          全部文件 <small>{{ matching.length.toLocaleString() }}</small>
-        </h2>
-        <label class="search"
-          ><Search /><input v-model="fileFilter" @input="fileCount = 50" placeholder="搜索文件路径"
-        /></label>
-      </div>
-      <section class="panel file-list" v-if="manifest">
-        <details v-for="(f, i) in visibleFiles" :key="f.path" :open="i === 0">
-          <summary>
-            <ChevronRight /><strong>{{ f.path }}</strong
-            ><span>{{ size(f.size) }}</span>
-          </summary>
-          <div class="digest">SHA-256　{{ f.sha256 }}</div>
-          <div class="file-actions" v-for="s in f.mirrors" :key="s.n.id">
-            <a v-if="!['缺少文件', '长度不符或未知'].includes(checks[s.href])" :href="s.href">
-              <Download /> {{ s.n.name }} · {{ labels[s.network!] }}
-            </a>
-            <button class="plain" @click="copy(s.href)">
-              <Copy />{{ copied === s.href ? "已复制" : "复制直链" }}
-            </button>
-            <button class="plain" @click="head(s.href, f)">检测文件</button>
-            <small>{{ checks[s.href] }}</small>
-          </div>
-          <div class="file-actions" v-if="f.github">
-            <a :href="f.github" target="_blank" rel="noopener noreferrer"
-              ><Github />GitHub 备用下载<ArrowUpRight
-            /></a>
-            <button class="plain" @click="copy(f.github)">
-              <Copy />{{ copied === f.github ? "已复制" : "复制备用直链" }}
-            </button>
-          </div>
-          <p v-if="!f.github && !f.mirrors.length">
-            {{ testing ? "正在检测节点…" : "暂无就绪的下载入口，请切换线路或稍后重试。" }}
-          </p>
-        </details>
-        <div class="empty" v-if="!matching.length">没有匹配的文件</div>
-      </section>
-      <button v-if="matching.length > fileCount" @click="fileCount += 50">显示更多文件</button>
-    </div>
-    <template v-else-if="section === 'projects'">
-      <div class="title projects-title">
-        <h2>
-          项目下载 <small>{{ cards.length }}</small>
-        </h2>
-        <label class="search"
-          ><Search /><input
-            v-model="filter"
-            placeholder="搜索项目或 ID"
-            aria-label="搜索项目名称或 ID"
-        /></label>
-      </div>
-      <div class="release-grid">
-        <article
-          class="panel release"
-          v-for="{ p, file, choices, selected, count } in cards"
-          :key="p.id"
+      <label class="row listline choice" v-for="s in options" :key="s.n.id">
+        <span class="flex"
+          ><input
+            type="radio"
+            name="source"
+            :disabled="!s.url"
+            :checked="selected?.n.id === s.n.id"
+            @change="preferred = s.n.id"
+          />{{ s.n.name }}</span
         >
-          <div class="app-head">
-            <span class="app-icon" :class="{ blue: fileIcon(file) === AppWindow }"
-              ><component :is="fileIcon(file)"
-            /></span>
-            <div class="app-info">
-              <h3>{{ p.name }}</h3>
-              <div class="file-name" v-if="file">
-                {{ file.path }} <span>·</span> {{ size(file.size) }}
-              </div>
-              <small v-else>{{
-                p.latest ? (summaries[p.id] ? "暂无文件信息" : "正在获取文件信息…") : "待发布"
-              }}</small>
-            </div>
-            <span class="badge" v-if="p.latest">{{ p.latest.version }}</span>
-          </div>
-          <p v-if="p.description">{{ p.description }}</p>
-          <div class="source-label">下载来源</div>
-          <div class="sources">
-            <button
-              v-for="s in choices"
-              :key="s.n.id"
-              :aria-pressed="selected?.n.id === s.n.id"
-              :disabled="!s.url"
-              :title="s.status"
-              @click="preferred[p.id] = s.n.id"
-            >
-              <component :is="icon(s.n)" />{{ s.n.name }}<Check v-if="selected?.n.id === s.n.id" />
-            </button>
-          </div>
-          <div class="card-actions">
-            <a v-if="selected" class="btn primary" :href="selected.url" :title="file.path"
-              ><Download />下载最新版</a
-            >
-            <button v-else disabled>{{ testing ? "检测中…" : "暂无可用下载" }}</button>
-            <button
-              v-if="selected"
-              class="copy-btn"
-              aria-label="复制下载链接"
-              :title="copied === selected.url ? '已复制' : '复制下载链接'"
-              @click="copy(selected.url)"
-            >
-              <Check v-if="copied === selected.url" /><Copy v-else />
-            </button>
-            <a v-if="p.latest" class="all-files" :href="'#projects/' + p.id"
-              ><Files />全部文件{{ count ? " (" + count.toLocaleString() + ")" : "" }}
-              <ChevronRight
-            /></a>
-          </div>
-        </article>
+        <span class="sub">{{ s.network || s.status }} {{ s.ms ? s.ms + " ms" : "" }}</span>
+      </label>
+      <template v-if="selected">
+        <div class="row code">
+          <pre>{{ selected.url }}</pre>
+          <button
+            :aria-label="copied === selected.url ? '已复制' : '复制直链'"
+            class="icon"
+            @click="copy(selected.url)"
+          >
+            <Check v-if="copied === selected.url" /><Copy v-else />
+          </button>
+        </div>
+        <div class="row file-tools">
+          <details>
+            <summary>SHA-256</summary>
+            <code>{{ item.file.sha256 }}</code>
+          </details>
+          <button
+            v-if="selected.n.type !== 'github'"
+            class="link blue"
+            @click="head(selected.url, item.file)"
+          >
+            检测文件
+          </button>
+        </div>
+        <p class="sub" role="status">{{ checks[selected.url] }}</p>
+        <a
+          v-if="!['缺少文件', '长度不符或未知'].includes(checks[selected.url])"
+          :href="selected.url"
+          class="btn primary space"
+          ><Download />下载最新版</a
+        >
+      </template>
+      <div v-else class="notice">
+        {{ testing ? "正在检测节点…" : "当前线路暂无可用来源，请切换线路或稍后重试。" }}
       </div>
-      <div class="empty" v-if="!cards.length">无匹配项目</div>
-    </template>
-    <section v-else class="mirrors">
-      <div class="title">
-        <h1>分发节点</h1>
-        <button class="primary" @click="testing ? cancel() : inspect()">
-          <Activity />{{ testing ? "取消检测" : "重新检测" }}
-        </button>
-      </div>
-      <p>每个节点按项目显示可下载的最新版。切换网络可查看指定线路的就绪情况。</p>
-      <div class="actions">
-        <select aria-label="网络类型" v-model="family">
-          <option value="">全部网络</option>
-          <option value="dual">双栈</option>
-          <option value="ipv4">IPv4</option>
-          <option value="ipv6">IPv6</option>
-        </select>
-        <select aria-label="选择项目" v-model="project">
-          <option value="">全部项目</option>
-          <option v-for="p in activeProjects" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </select>
-      </div>
-      <div class="node-grid">
-        <article class="panel node-block" v-for="{ n, addresses, items } in groups" :key="n.id">
-          <div class="app-head">
-            <span class="app-icon"><component :is="icon(n)" /></span>
-            <h3>{{ n.name }}</h3>
-            <span class="badge">{{ n.region || labels[n.type] }}</span>
-          </div>
-          <div class="addresses">
-            <div v-for="[k, u] in addresses" :key="k">
-              <span>{{ labels[k] }}</span
-              >{{ u }}
-            </div>
-          </div>
-          <div v-for="{ p, file, url, status } in items" :key="p.id" class="node-row">
-            <div>
-              <a :href="'#projects/' + p.id">{{ p.name }}</a
-              ><small>{{ p.latest?.version }} · {{ status }}</small>
-            </div>
-            <a v-if="url" class="btn" :href="url" :title="file.path"><Download />下载</a>
-            <a v-else-if="p.latest" :href="'#projects/' + p.id">其他来源<ChevronRight /></a>
-          </div>
-          <p v-if="!items.length">暂无绑定项目</p>
-        </article>
-        <article class="panel node-block originals" v-if="originals.length && !family">
-          <div class="app-head">
-            <span class="app-icon"><Github /></span>
-            <h3>GitHub Releases</h3>
-            <span class="badge">原始来源</span>
-          </div>
-          <p class="addresses">提供项目发布时上传的原始附件。解压后的单个文件请从分发节点下载。</p>
-          <div class="node-row" v-for="{ p, file, url } in originals" :key="p.id">
-            <div>
-              <a :href="'#projects/' + p.id">{{ p.name }}</a
-              ><small>{{ p.latest.version }} · {{ file.path }}</small>
-            </div>
-            <a class="btn" :href="url"><Download />下载</a>
-          </div>
-        </article>
-      </div>
-      <p class="empty" v-if="!groups.length && (family || !originals.length)">此范围暂无可用入口</p>
-    </section>
-    <footer>
-      <span
-        >Distributor <span class="foot-sep">/</span> 目录版本
-        {{ index.revision ? "r" + index.revision : "—" }}</span
+      <a class="link blue more" :href="'#projects/' + item.p.id" @click="dialog?.close()"
+        ><Folder />查看全部文件</a
       >
-      <div>
-        <a :href="'https://github.com/' + repo"><Github />GitHub</a>
-        <a :href="base + 'docs/integration/'">项目接入 <ArrowUpRight /></a>
-        <a :href="base + 'docs/api/'">API 参考 <ArrowUpRight /></a>
+    </div>
+    <div class="modalbody" v-else-if="nodeDetails">
+      <p class="sub" v-if="nodeDetails.n.type === 'github'">
+        仅提供 GitHub Releases 原始附件，解压后的文件请从分发节点下载。
+      </p>
+      <div class="row listline" v-for="[k, u] in nodeDetails.addresses" :key="k">
+        <span class="tag">{{ labels[k] }}</span><span class="mono wraptext">{{ u }}</span>
+        <span class="sub">{{ elapsed[u] != null ? elapsed[u] + " ms" : "—" }}</span>
       </div>
-    </footer>
-  </main>
+      <h3 class="space">绑定项目</h3>
+      <div class="row listline node-row" v-for="v in nodeDetails.items" :key="v.p.id">
+        <div class="grow">
+          <a class="blue" @click="dialog?.close()" :href="'#projects/' + v.p.id">{{ v.p.name }}</a>
+          <div class="sub wraptext">{{ v.p.latest?.version }} · {{ v.file?.path || v.status }}</div>
+        </div>
+        <a v-if="v.url" class="btn small" :href="v.url"><Download />下载</a>
+        <span v-else class="sub">{{ v.status }}</span>
+      </div>
+      <p v-if="!nodeDetails.items.length" class="sub">暂无绑定项目</p>
+    </div>
+  </dialog>
 </template>
