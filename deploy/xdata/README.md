@@ -10,7 +10,7 @@
 
 ## 下载入口
 
-- 官网、后台和[签名目录](https://cdn.pid.im/api/v1/projects.json)由 GitHub Pages 提供。客户端按中心签名目录选择项目、版本和节点。
+- 官网、后台和[签名目录](https://cdn.pid.im/api/v1/projects.json)由 GitHub Pages 提供。客户端也可直接使用 [R2 全局目录](https://r2.pid.im/api/v1/projects.json) 和 [节点列表](https://r2.pid.im/api/v1/nodes.json)，不依赖官网或 GitHub。
 - R2 节点沿用标识 `xdata`，下载根地址为 `https://r2.pid.im`。自建节点优先，R2 其次，原始附件还可回退到 GitHub Releases。解包文件只在下载节点提供。
 - 读取 [资料就绪版本](https://r2.pid.im/projects/data/latest.json) 或 [工具箱就绪版本](https://r2.pid.im/projects/toolbox/latest.json)，核对中心目标，再按版本清单中的路径下载。资料含 `images-thumb/`、`images-standard/`、`images-hd/` 和 `json/`。
 - 在 Distributor 仓库根目录运行 `node deploy/xdata/verify.mjs`，需要 Node.js 和 curl。脚本只读，核对启用项目与绑定列表、签名、版本、抽样文件摘要、跨域、长度和范围请求。超过 32 MiB 的抽样文件只检查响应头和范围请求。
@@ -19,7 +19,7 @@
 
 [旧版同步任务](https://github.com/jesongit/planet-data/actions/workflows/sync-r2.yml) 已停用。`xdata.pid.im` 的 `/planet-data.json`、`/releases/` 和 `/images/` 保留旧内容。不要将旧入口用作最新版本回退。
 
-[新节点任务](https://github.com/jesongit/planet-data/blob/main/.github/workflows/distributor-r2.yml) 每小时第 47 分钟计划执行一次。配置 [DIST_R2_TOKEN](../../docs/DEPLOY.md#自动分发) 后，Distributor 发布成功还会主动触发此任务。它在 `planet-data` 的 `xdata` 环境内签出固定提交的 Distributor，调用本目录的组合操作。程序从 [dist 分支](https://github.com/jesongit/distributor/tree/dist/api/v1) 读取签名数据，校验后同步 `/projects/` 并发布 `/status.json`。定时检查会跳过已就绪的相同版本。需要立即执行时，在同步任务页面选择 **Run workflow**，使用 `main`，无需填写参数。
+[新节点任务](https://github.com/jesongit/planet-data/blob/main/.github/workflows/distributor-r2.yml) 每小时第 47 分钟计划执行一次。配置 [DIST_R2_TOKEN](../../docs/DEPLOY.md#自动分发) 后，Distributor 发布成功还会主动触发此任务。它在 `planet-data` 的 `xdata` 环境内签出固定提交的 Distributor，调用本目录的组合操作。程序从 [dist 分支](https://github.com/jesongit/distributor/tree/dist/api/v1) 读取签名数据，校验后镜像 `/api/v1/` 下的全局目录及最新清单，同步 `/projects/` 并发布 `/status.json`。定时检查会跳过已就绪的相同版本。需要立即执行时，在同步任务页面选择 **Run workflow**，使用 `main`，无需填写参数。
 
 两个域名共用公开桶 `planet-data`，按对象路径区分写入范围。两个域名均可能读取同一对象，域名不提供存储隔离。早期试用的 `/distributor/` 前缀已停止更新。新程序无需 Worker。
 

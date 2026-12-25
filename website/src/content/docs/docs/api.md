@@ -5,6 +5,19 @@ description: 查询项目、节点、版本清单与文件的路径、响应格�
 
 读取公开资源无需登录。首次接入可按[项目下载接入指南](../integration/)运行示例。下表中的 `{id}` 是项目 ID，`{dir}` 是从 `latest.path` 去掉最后一个文件名后得到的完整相对目录。
 
+## 任意节点启动
+
+Agent（v0.3.3 起）、R2 和官网都提供下列签名接口。以 [腾讯云](https://cdn.posase.net/api/v1/projects.json) 或 [R2](https://r2.pid.im/api/v1/projects.json) 为唯一入口即可查询，无需先请求 GitHub。
+
+| 相对入口的 GET 路径 | 用途 |
+| --- | --- |
+| `api/v1/projects.json` | 全部已发布项目与目标版本 |
+| `api/v1/nodes.json` | 全部启用节点与实际绑定 |
+| `api/v1/projects/{id}/latest.json` | 已发布项目的最新签名引用 |
+| `api/v1/{latest.path}` | 当前版本的签名文件清单 |
+
+目录中有项目不代表本节点已经同步其文件。下载前读取下方的节点状态。发布切换期间如两份目录修订或摘要不匹配，应重试或更换入口。历史修订和按地址族拆分的目录请查询中心。
+
 ## 中心接口
 
 本站中心地址为 `https://cdn.pid.im/api/v1/`。下列路径均相对于中心地址，返回包含 `key_id`、`payload`、`signature` 的签名信封。表中字段指验签后解析的 payload。

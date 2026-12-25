@@ -96,6 +96,24 @@ func (a *Agent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.Set("ETag", fmt.Sprintf("%q", Sum(b)))
 		http.ServeContent(out, r, key, time.Time{}, bytes.NewReader(b))
 	}
+	if name, ok := strings.CutPrefix(key, "/api/v1/"); ok {
+		a.mu.RLock()
+		hash, found := a.mirror.paths[name]
+		var f *os.File
+		if found {
+			f, _ = os.OpenInRoot(a.mirrorDir(a.mirror.slot), name)
+		}
+		a.mu.RUnlock()
+		if f == nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer f.Close()
+		h.Set("ETag", fmt.Sprintf("%q", hash))
+		h.Set("Content-Type", "application/json")
+		http.ServeContent(out, r, key, time.Time{}, f)
+		return
+	}
 	if key == "/status.json" {
 		serve(JSON(a.Status()))
 		return

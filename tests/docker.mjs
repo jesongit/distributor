@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process"
 import { generateKeyPairSync, createHash } from "node:crypto"
-import { mkdirSync, writeFileSync, mkdtempSync, rmSync } from "node:fs"
+import { readFileSync, mkdirSync, writeFileSync, mkdtempSync, rmSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { createServer } from "node:http"
 import { setTimeout as delay } from "node:timers/promises"
@@ -123,7 +123,16 @@ try {
       ).catch(() => null)
       if (r?.ok) {
         assert.deepEqual(Buffer.from(await r.arrayBuffer()), file)
-        return
+        const api = "http://127.0.0.1:18783/api/v1/"
+        const list = await fetch(api + "projects.json")
+        if (list.ok) {
+          for (const name of ["projects.json", "nodes.json", "projects/demo/latest.json", "projects/demo/v1/r1.json"]) {
+            const response = name === "projects.json" ? list : await fetch(api + name)
+            assert.equal(response.status, 200)
+            assert.deepEqual(Buffer.from(await response.arrayBuffer()), readFileSync(join(work, "www/api/v1", name)))
+          }
+          return
+        }
       }
       await delay(1000)
     }

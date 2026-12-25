@@ -1,5 +1,7 @@
 # Distributor
 
+**客户端接入**　[多入口下载指南](https://cdn.pid.im/docs/integration/) · [示例](examples/download.mjs)。Agent v0.3.3 和 R2 均提供完整的公开项目目录、节点目录与最新签名清单。客户端可在无法连接官网和 GitHub 时使用任一可达节点启动。
+
 用于公开文件的版本发布和镜像。Go 程序负责生成签名清单、拉取快照、静态下载和 S3 推送。Astro、Starlight、Vue 3 共用一个 Pages 站点。GitHub Pages 工作台可直接管理公开仓库。
 
 [公开目录](https://cdn.pid.im/) · [管理后台](https://cdn.pid.im/admin/) · [签名元数据](https://cdn.pid.im/api/v1/projects.json) · [发布记录](https://github.com/jesongit/distributor/actions/workflows/publish.yml)

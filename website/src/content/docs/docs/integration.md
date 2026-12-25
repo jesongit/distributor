@@ -3,9 +3,15 @@ title: 项目下载接入指南
 description: 根据项目 ID 找到最新版，从就绪节点下载文件并验证完整性。
 ---
 
-客户端只需知道**中心地址、发布公钥和项目 ID**。所有公开接口都可以用 GET 读取，无需登录。项目决定发布哪些文件，客户端按清单中的相对路径选择文件。安装包、图片、JSON 和压缩包都遵循同一套流程。
+客户端只需知道**任一可达的目录入口、发布公钥和项目 ID**。所有公开接口都可以用 GET 读取，无需登录。项目决定发布哪些文件，客户端按清单中的相对路径选择文件。安装包、图片、JSON 和压缩包都遵循同一套流程。
 
 [项目目录](https://cdn.pid.im/api/v1/projects.json) · [节点目录](https://cdn.pid.im/api/v1/nodes.json) · [静态 API](../api/) · [Node.js 示例](https://github.com/jesongit/distributor/blob/main/examples/download.mjs)
+
+## 不依赖 GitHub 启动
+
+腾讯云 `https://cdn.posase.net`、R2 `https://r2.pid.im`、官网 `https://cdn.pid.im` 均可独立提供签名目录。即使无法连接 GitHub 和官网，客户端也能从一个可达节点发现所有公开项目和节点，获取最新版本清单。实际文件按节点绑定和同步进度提供。若当前入口没有文件，请从目录选择另一个就绪节点。
+
+首次安装建议内置至少两个不同网络的入口，并允许用户手动添加地址。并发读取各入口的目录，忽略超时、验签失败或两份目录不匹配的入口。优先采用通过校验的最高修订，同一修订内容冲突时停止更新。保存最近验签成功的目录及可用地址，供下次启动使用。只有仓库名、没有任何可访问地址的客户端无法自动发现节点。
 
 ## 先试一次下载
 
@@ -20,16 +26,27 @@ node examples/download.mjs "<项目 ID>" "<HTTPS 节点入口>" "<文件相对�
 
 第二条列出已绑定的 HTTPS 节点。第三条检查指定节点是否就绪，并列出该版本的文件路径和字节数。最后一条在内存中下载并校验文件，成功时输出版本、下载地址、大小和 SHA-256。示例限制单文件不超过 64 MiB，不会写入磁盘或安装软件。
 
+可以用环境变量限制示例的目录入口，多个地址用英文逗号分隔。以下命令只需访问 R2，不请求官网或 GitHub。最后一条会列出可下载的文件。追加一个清单中的路径参数即可下载并校验。
+
+```sh
+export DIST_BOOTSTRAP=https://r2.pid.im
+node examples/download.mjs
+node examples/download.mjs data
+node examples/download.mjs data https://r2.pid.im
+```
+
+PowerShell 设置方式为 `$env:DIST_BOOTSTRAP="https://r2.pid.im"`。示例不在磁盘保存状态。正式应用需自行持久化已验证目录和最高修订。
+
 ## 1. 确定项目的最新版本
 
 | 本站配置 | 值 |
 | --- | --- |
-| 中心地址 | `https://cdn.pid.im/api/v1/` |
+| 目录地址 | 在入口根地址后拼接 `/api/v1/` |
 | Ed25519 公钥（Base64） | `1F/dBB/QXKyfeOp6SrMnNMTTJ6qXBg2L6SdBTkp8OmQ=` |
 
 自建平台时同时替换这两项。通过可信渠道核对并固定公钥，不能从下载响应中直接接受新密钥。
 
-从中心读取 `projects.json` 和 `nodes.json`。两个响应都采用签名信封。
+从同一个目录入口读取 `projects.json` 和 `nodes.json`。两个响应都采用签名信封。
 
 ```json
 {"key_id":"…","payload":"…","signature":"…"}
@@ -66,7 +83,7 @@ node examples/download.mjs "<项目 ID>" "<HTTPS 节点入口>" "<文件相对�
 | 读取内容 | 相对路径 |
 | --- | --- |
 | 节点版本清单，优先读取 | `projects/demo/v1.2.0/manifest.json` |
-| 中心同一修订的清单，节点读取失败时使用 | `projects/demo/v1.2.0/r3.json` |
+| 任一目录入口同一修订的清单，节点读取失败时使用 | `projects/demo/v1.2.0/r3.json` |
 | 节点文件，假设清单包含 `assets/icon.png` | `projects/demo/v1.2.0/assets/icon.png` |
 
 两种清单都要使用发布公钥验签，核对 payload 的 SHA-256 等于 `latest.sha256`，并检查项目、版本、修订号一致。从清单的 `files[]` 中按完整路径选择文件。下面的函数接收已核验的版本引用、清单和已批准的节点入口。

@@ -187,6 +187,9 @@ func (p Publisher) pushNode(idx Index, n Node, t Target) error {
 	}
 	defer os.RemoveAll(dir)
 	a := Agent{Config: Config{Data: dir, Hosts: p.Hosts, Local: p.Local, Concurrency: 4}}
+	if err := p.pushCatalog(b, idx); err != nil {
+		return fmt.Errorf("推送全局目录: %w", err)
+	}
 	status := Status{n.ID, map[string]Ready{}}
 	if obj, e := b.read("status.json"); e == nil {
 		defer obj.Close()

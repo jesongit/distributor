@@ -52,6 +52,7 @@ type Agent struct {
 	// Domain changes are consumed only when the operator enabled HTTPS.
 	domains chan string
 	mu      sync.RWMutex
+	mirror  mirror
 	status  Status
 	paths   map[string]string
 	limit   *rate.Limiter
@@ -111,6 +112,9 @@ func New(c Config) (*Agent, error) {
 	}
 	if e := a.recover(); e != nil {
 		return nil, e
+	}
+	if err := a.restoreMirror(); err != nil {
+		fmt.Fprintf(os.Stderr, "全局目录缓存校验失败，等待重新同步: %v\n", err)
 	}
 	return a, nil
 }
@@ -331,6 +335,9 @@ func (a *Agent) Sync() error {
 		if err := a.syncProject(r, origin); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", c.ID, err))
 		}
+	}
+	if err := a.syncMirror(found); err != nil {
+		errs = append(errs, fmt.Errorf("同步全局目录: %w", err))
 	}
 	if a.pruned != best.Revision {
 		if err := a.prune(best, allowed); err != nil {
