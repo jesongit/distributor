@@ -104,6 +104,14 @@ await page.route("**/*", async (route) => {
               },
               projects: ["demo"],
             },
+            {
+              id: "@github",
+              type: "github",
+              name: "GitHub Releases",
+              enabled: true,
+              endpoints: { raw: "https://raw.githubusercontent.com/example/dist/dist" },
+              projects: ["demo"],
+            },
           ],
         })
       if (path.endsWith(latest.path))

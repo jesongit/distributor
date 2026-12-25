@@ -31,6 +31,14 @@ Agent（v0.3.3 起）、R2 和官网都提供下列签名接口。以 [腾讯云
 | `projects/{id}/versions.json` | 历史版本引用，节点可能已按保留策略清理文件 |
 | `latest.path` 指定的路径 | 固定修订的版本清单，包含文件路径、大小、摘要和来源 |
 
+## GitHub 原生来源
+
+发布器为已发布的 GitHub Release 项目自动加入一个 `id: @github`、`type: github` 的内置条目，绑定信息在签名的 `nodes.json` 中。按类型区分来源，避免把 GitHub 当作 Agent 探测。
+
+- `endpoints.raw` 为 GitHub Raw 的目录根地址，本站可直接访问 [项目目录](https://raw.githubusercontent.com/jesongit/distributor/dist/api/v1/projects.json) 和 [节点目录](https://raw.githubusercontent.com/jesongit/distributor/dist/api/v1/nodes.json)。未指定发布仓库时该字段可空。
+- GitHub 不提供 `status.json`。下载使用已验签清单中对应文件的 `sources[]`。有 `archive` 时该链接指向压缩包，不能作为解压后单个文件的直链。
+- 不访问 GitHub 的客户端仍可通过腾讯云或 R2 发现全部来源，跳过 GitHub 类型即可。
+
 ## 节点接口
 
 节点入口取自 `nodes.json` 的 `endpoints`。拼接路径时保留入口已有的子目录。所有节点使用相同的资源路径。

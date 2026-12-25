@@ -129,3 +129,4 @@ Docker Hub 和 GHCR 的 repo 镜像索引为 `sha256:0c19e81930f875136447af20baa
 - 本地构建 v0.3.3 的 linux/amd64 和 linux/arm64 镜像。Docker Compose 在 amd64 环境验证双栈、目录与原始签名逐字节相同、上游断开后重建容器继续读取目录和文件。
 - 生产抽测分别限制客户端只访问 `cdn.posase.net`、`cdn4.posase.net` 或 `r2.pid.im` 一个来源。目录修订 6 的签名与摘要一致。资料项目 18,181 个文件、工具箱 2 个文件，抽取缩略图和工具箱更新 JSON 校验成功。服务器使用 IPv4 和 IPv6 获取两条线路的项目目录，响应摘要一致。
 - Docker Hub 仓库模式 v0.3.3 的双架构索引为 `sha256:a6d63ce2da72c6bd5da1687e92cc38849058e0bef7a87704672e784b29d49b69`。腾讯云节点沿用原数据卷、反代和加速设置。R2 任务固定在 Distributor 提交 `3404829800cf61dd0d7a3549b18cd87b35f0fa9a`。
+- GitHub 内置来源回归通过。Go 测试核对发布器生成的节点类型、Raw 目录地址、项目绑定以及 Agent 的签名副本。Pages 浏览器测试确认三条镜像线路加一个原始来源只展示两个节点。

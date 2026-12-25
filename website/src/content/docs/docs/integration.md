@@ -7,6 +7,17 @@ description: 根据项目 ID 找到最新版，从就绪节点下载文件并验
 
 [项目目录](https://cdn.pid.im/api/v1/projects.json) · [节点目录](https://cdn.pid.im/api/v1/nodes.json) · [静态 API](../api/) · [Node.js 示例](https://github.com/jesongit/distributor/blob/main/examples/download.mjs)
 
+## 四个目录入口与三个下载来源
+
+| 目录入口 | 用途 |
+| --- | --- |
+| `https://cdn.posase.net` | 腾讯云镜像与签名目录 |
+| `https://r2.pid.im` | R2 镜像与签名目录 |
+| `https://cdn.pid.im` | 官网与签名目录 |
+| `https://raw.githubusercontent.com/jesongit/distributor/dist` | GitHub Raw 签名目录 |
+
+签名节点列表中 `type: github` 表示原生来源。这个条目的 `endpoints.raw` 用于读取目录，下载原始附件请使用清单中的 GitHub Releases 链接。只展示一次 GitHub。默认先用已就绪的镜像，最后考虑原始附件。
+
 ## 不依赖 GitHub 启动
 
 腾讯云 `https://cdn.posase.net`、R2 `https://r2.pid.im`、官网 `https://cdn.pid.im` 均可独立提供签名目录。即使无法连接 GitHub 和官网，客户端也能从一个可达节点发现所有公开项目和节点，获取最新版本清单。实际文件按节点绑定和同步进度提供。若当前入口没有文件，请从目录选择另一个就绪节点。
@@ -24,7 +35,9 @@ node examples/download.mjs "<项目 ID>" "<HTTPS 节点入口>"
 node examples/download.mjs "<项目 ID>" "<HTTPS 节点入口>" "<文件相对路径>"
 ```
 
-第二条列出已绑定的 HTTPS 节点。第三条检查指定节点是否就绪，并列出该版本的文件路径和字节数。最后一条在内存中下载并校验文件，成功时输出版本、下载地址、大小和 SHA-256。示例限制单文件不超过 64 MiB，不会写入磁盘或安装软件。
+第二条列出已绑定的 HTTPS 镜像和可选的 GitHub 来源。第三条检查指定节点是否就绪，并列出该版本的文件路径和字节数。最后一条在内存中下载并校验文件，成功时输出版本、下载地址、大小和 SHA-256。示例限制单文件不超过 64 MiB，不会写入磁盘或安装软件。
+
+例如 `node examples/download.mjs toolbox github` 只列出 GitHub 原始附件，`node examples/download.mjs toolbox github update.json` 从 GitHub Releases 下载并校验。选择镜像时不会自动访问 GitHub 附件。
 
 可以用环境变量限制示例的目录入口，多个地址用英文逗号分隔。以下命令只需访问 R2，不请求官网或 GitHub。最后一条会列出可下载的文件。追加一个清单中的路径参数即可下载并校验。
 
@@ -72,7 +85,7 @@ PowerShell 设置方式为 `$env:DIST_BOOTSTRAP="https://r2.pid.im"`。示例不
 
 ## 2. 选择就绪节点
 
-在 `nodes[]` 中筛选 `enabled` 为真、`projects` 包含项目 ID 的节点。按 `priority` 从小到大尝试，根据网络选择 `endpoints.dual`、`ipv4` 或 `ipv6`。只访问客户端允许的入口，保留地址中的路径前缀。
+对 `type: github` 跳过状态探测和路径拼接，按下文的备用来源规则处理。对其余镜像，在 `nodes[]` 中筛选 `enabled` 为真、`projects` 包含项目 ID 的节点。按 `priority` 从小到大尝试，根据网络选择 `endpoints.dual`、`ipv4` 或 `ipv6`。只访问客户端允许的入口，保留地址中的路径前缀。
 
 读取节点的 `status.json`，核对 `status.id === node.id`。再逐项比较 `status.projects[id]` 与中心 `latest` 的 `project`、`version`、`revision`、`sha256`、`path`。缺项或不一致就换下一个入口。HTTP 200 只能说明请求成功。
 

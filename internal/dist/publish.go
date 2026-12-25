@@ -56,6 +56,7 @@ func lock(file string) (func(), error) {
 }
 
 type Publisher struct {
+	Repository string
 	Policy
 	Root        string
 	Keys        []string
@@ -219,6 +220,9 @@ func (p Publisher) Publish(reg Registry) (Index, error) {
 			ns.Nodes = append(ns.Nodes, n)
 		}
 	}
+	if github := githubSource(p.Repository, idx); github != nil {
+		ns.Nodes = append(ns.Nodes, *github)
+	}
 	idx.NodesHash = Sum(JSON(ns))
 	if bytes.Equal(JSON(old), JSON(idx)) {
 		return idx, errors.Join(failures...)
@@ -265,6 +269,24 @@ func (p Publisher) Publish(reg Registry) (Index, error) {
 		}
 	}
 	return idx, errors.Join(failures...)
+}
+
+// @github cannot collide with operator IDs. Its raw endpoint serves signed
+// metadata only. Each Release URL comes from the exact signed file entry.
+func githubSource(repo string, idx Index) *Node {
+	n := Node{Basic: Basic{ID: "@github", Name: "GitHub Releases", Enabled: true}, Type: "github", Priority: 1000000, Endpoints: map[string]string{}}
+	if validRepo(repo) {
+		n.Endpoints["raw"] = "https://raw.githubusercontent.com/" + repo + "/dist"
+	}
+	for _, c := range idx.Projects {
+		if c.Enabled && c.Latest != nil && c.Type == "github-release" {
+			n.Projects = append(n.Projects, c.ID)
+		}
+	}
+	if len(n.Projects) == 0 {
+		return nil
+	}
+	return &n
 }
 
 // A revised manifest must preserve the bytes of every published path.

@@ -113,7 +113,7 @@ func run(cmd string) error {
 		if *root == "" {
 			return errors.New("需要 --out")
 		}
-		p := dist.Publisher{Policy: pol, Root: *root, Keys: keys, Dry: *dry, Init: *init, Only: *only}
+		p := dist.Publisher{Repository: os.Getenv("GITHUB_REPOSITORY"), Policy: pol, Root: *root, Keys: keys, Dry: *dry, Init: *init, Only: *only}
 		if cmd == "push" {
 			p.SkipCurrent = *skipCurrent
 			return p.Push(r)

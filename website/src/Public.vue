@@ -41,12 +41,15 @@ const activeProjects = computed<Config[]>(() =>
   index.value.projects.filter((p: Config) => p.enabled !== false),
 )
 const mirrors = computed(() =>
-  nodes.value.filter((n) => n.enabled).sort((a, b) => a.priority - b.priority),
+  nodes.value.filter((n) => n.enabled && n.type !== "github").sort((a, b) => a.priority - b.priority),
 )
 const routes = (n: Config) =>
   endpoint(n)
     .filter(([, u]) => u)
     .sort(([a], [b]) => ["dual", "ipv4", "ipv6"].indexOf(a) - ["dual", "ipv4", "ipv6"].indexOf(b))
+const sourceCount = computed(() => mirrors.value.length + Number(activeProjects.value.some(
+  (p) => summaries.value[p.id]?.original && releaseAsset(summaries.value[p.id].original),
+)))
 const github = { id: "@github", name: "GitHub Releases", type: "github" }
 const icon = (n: Config) => (n.type === "github" ? Github : n.type === "s3" ? Cloud : Server)
 const bound = (p: Config) => mirrors.value.filter((n) => n.projects.includes(p.id))
@@ -343,7 +346,7 @@ onUnmounted(() => {
       <div class="wrap">
         <div class="intro">
           <div class="state">
-            <i class="dot"></i>{{ mirrors.length }} 个分发节点<b></b
+            <i class="dot"></i>{{ sourceCount }} 个分发节点<b></b
             ><a href="#nodes" class="sub">实时状态</a>
           </div>
           <h1>

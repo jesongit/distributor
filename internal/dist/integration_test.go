@@ -43,6 +43,7 @@ func fixture(t *testing.T) (Publisher, Registry, *Agent, *http.ServeMux, string)
 }
 func TestReleaseAndBucket(t *testing.T) {
 	p, r, a, mux, url := fixture(t)
+	p.Repository = "org/distributor"
 	data := []byte("download")
 	mux.HandleFunc("/repos/example/demo/releases/latest", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"tag_name":"v1","assets":[{"name":"file","size":8,"browser_download_url":"` + url + `/file"}]}`))
@@ -54,6 +55,12 @@ func TestReleaseAndBucket(t *testing.T) {
 		t.Fatal(i)
 	}
 	must(t, a.Sync())
+	var public Nodes
+	must(t, p.read("nodes.json", &public))
+	if len(public.Nodes) != 2 || public.Nodes[1].Type != "github" || public.Nodes[1].ID != "@github" || public.Nodes[1].Endpoints["raw"] != "https://raw.githubusercontent.com/org/distributor/dist" || len(public.Nodes[1].Projects) != 1 || public.Nodes[1].Projects[0] != "demo" {
+		t.Fatal(public)
+	}
+	assertFile(t, a, "/api/v1/nodes.json", 200, string(Sign(p.Private, public)))
 	check := func(method, path, ran string, code int, body string) {
 		req := httptest.NewRequest(method, path, nil)
 		req.Header.Set("Range", ran)

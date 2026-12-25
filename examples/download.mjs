@@ -1,10 +1,10 @@
 // Node.js 22+，按顺序添加参数即可查看目录、节点、文件并校验下载。
-// node examples/download.mjs [项目ID [已批准的HTTPS节点入口 [文件相对路径]]]
+// node examples/download.mjs [项目ID [已批准的HTTPS节点入口或 github [文件相对路径]]]
 import assert from 'node:assert/strict'
 import { createHash, createPublicKey, verify } from 'node:crypto'
 
 // 自建时同时替换入口和经独立渠道核对的公钥。只指定一个节点也能完成发现。
-const roots = (process.env.DIST_BOOTSTRAP || 'https://cdn.posase.net,https://r2.pid.im,https://cdn.pid.im')
+const roots = (process.env.DIST_BOOTSTRAP || 'https://cdn.posase.net,https://r2.pid.im,https://cdn.pid.im,https://raw.githubusercontent.com/jesongit/distributor/dist')
   .split(',').map(s => s.trim()).filter(Boolean)
 const rawKey = Buffer.from('1F/dBB/QXKyfeOp6SrMnNMTTJ6qXBg2L6SdBTkp8OmQ=', 'base64')
 const key = createPublicKey({ format: 'jwk', key: {
@@ -14,9 +14,18 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 const parse = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
 const trim = url => url.replace(/\/+$/, '')
 
-async function get(url, limit = 32 * 1024 * 1024, timeout = 45000) {
+async function get(url, limit = 32 * 1024 * 1024, timeout = 45000, release = false) {
   assert(Number.isSafeInteger(limit) && limit >= 0 && limit <= 64 * 1024 * 1024, '超出示例大小限制')
-  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(timeout) })
+  const signal = AbortSignal.timeout(timeout)
+  let response = await fetch(url, { redirect: release ? 'manual' : 'error', signal, credentials: 'omit' })
+  if (release && [301, 302, 303, 307, 308].includes(response.status)) {
+    await response.body?.cancel()
+    const target = new URL(response.headers.get('location'))
+    assert(target.protocol === 'https:' && !target.username && !target.password && !target.port &&
+      ['release-assets.githubusercontent.com', 'objects.githubusercontent.com'].includes(target.hostname),
+      '非预期的 GitHub 附件地址')
+    response = await fetch(target, { redirect: 'error', signal, credentials: 'omit' })
+  }
   assert.equal(response.status, 200, url + ' HTTP ' + response.status)
   const chunks = []
   let total = 0
@@ -52,6 +61,16 @@ async function discover(root) {
   return { catalog, nodes, center, digest: sha(Buffer.from(parse(raw).payload, 'base64')) }
 }
 
+function releaseURL(file) {
+  if (file.archive) return
+  return file.sources.find(url =>
+    /^https:\/\/github\.com\/[a-zA-Z0-9-]+\/[\w.-]+\/releases\/download\/[^/?#\\\s]+\/[^/?#\\\s]+$/.test(url) &&
+    url.split('/').slice(3).every(part => {
+      const value = decodeURIComponent(part)
+      return value !== '.' && value !== '..' && !/[\\/\x00-\x1f]/.test(value)
+    }))
+}
+
 async function main(id, endpoint, path) {
   const attempts = await Promise.allSettled(roots.map(discover))
   const valid = attempts.filter(a => a.status === 'fulfilled').map(a => a.value)
@@ -71,43 +90,52 @@ async function main(id, endpoint, path) {
   assert.match(ref.path, /^projects\/[a-z][a-z0-9-]*\/(?:[a-z0-9][a-z0-9._+-]*|~[a-f0-9]{64})\/r[1-9][0-9]*\.json$/)
   const dir = ref.path.slice(0, ref.path.lastIndexOf('/') + 1)
   assert.equal(ref.path, 'projects/' + id + '/' + dir.split('/')[2] + '/r' + ref.revision + '.json')
-  const candidates = nodes.nodes
-    .filter(n => n.enabled && n.projects.includes(id))
+  const sources = nodes.nodes.filter(n => n.enabled && n.projects.includes(id))
+  const github = sources.find(n => n.type === 'github')
+  const candidates = sources
+    .filter(n => n.type !== 'github')
     .sort((a, b) => a.priority - b.priority)
     .flatMap(n => Object.values(n.endpoints)
       .filter(url => url?.startsWith('https://'))
       .map(url => ({ id: n.id, root: trim(url) + '/' })))
   if (!endpoint) {
     for (const node of candidates) console.log(node.id, node.root)
+    if (github) console.log("github", github.name, "原始附件", github.endpoints.raw || "")
     return
   }
-  // 只连接调用者指定且签名目录中已登记的入口，保留子目录。
+  // GitHub Raw 只提供目录，没有镜像状态接口。原始附件由签名清单决定。
+  const native = endpoint === 'github' || endpoint === '@github'
   const node = candidates.find(n => n.root === trim(endpoint) + '/')
-  assert(node, '入口未登记或未绑定此项目')
-  const status = parse(await get(node.root + 'status.json'))
-  assert.equal(status.id, node.id)
-  for (const k of ['project', 'version', 'revision', 'sha256', 'path'])
-    assert.equal(status.projects?.[id]?.[k], ref[k], '节点未就绪，请换用其他入口')
-
   let bytes
-  try {
-    bytes = await get(node.root + dir + 'manifest.json')
-  } catch {
-    console.warn('节点清单读取失败，尝试目录入口的同一修订')
+  if (native) {
+    assert(github, '该项目没有绑定 GitHub 来源')
     bytes = await get(center + ref.path)
+  } else {
+    assert(node, '入口未登记或未绑定此项目')
+    const status = parse(await get(node.root + 'status.json'))
+    assert.equal(status.id, node.id)
+    for (const k of ['project', 'version', 'revision', 'sha256', 'path'])
+      assert.equal(status.projects?.[id]?.[k], ref[k], '节点未就绪，请换用其他入口')
+    try {
+      bytes = await get(node.root + dir + 'manifest.json')
+    } catch {
+      console.warn('节点清单读取失败，尝试目录入口的同一修订')
+      bytes = await get(center + ref.path)
+    }
   }
   const manifest = signed(bytes, ref.sha256)
   for (const k of ['project', 'version', 'revision']) assert.equal(manifest[k], ref[k])
   if (!path) {
-    for (const file of manifest.files) console.log(file.path, file.size)
+    for (const file of manifest.files) if (!native || releaseURL(file)) console.log(file.path, file.size)
     return
   }
   const file = manifest.files.find(f => f.path === path)
   assert(file, '该版本未分发此文件')
   const segments = file.path.split('/')
   assert(segments.every(s => s && !s.startsWith('.') && !s.includes('\\')), '非法路径')
-  const url = node.root + dir + segments.map(encodeURIComponent).join('/')
-  const content = await get(url, file.size)
+  const url = native ? releaseURL(file) : node.root + dir + segments.map(encodeURIComponent).join('/')
+  assert(url, '该文件没有 GitHub 原始附件直链，请改用就绪镜像')
+  const content = await get(url, file.size, 45000, native)
   assert.equal(content.length, file.size)
   assert.equal(sha(content), file.sha256, '文件摘要不符')
   console.log('校验通过', id, ref.version, ref.revision, url, file.size, file.sha256)
