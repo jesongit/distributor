@@ -1,16 +1,17 @@
-id: main-server
-name: Posase 下载站
+defaults:
+  bandwidth_mbps: 150
+  concurrency: 8
+  interval_seconds: 60
+  request_mbps: 50
+  storage_gib: 10
 enabled: true
-type: agent
-priority: 1
 endpoints:
   dual: https://cdn.posase.net
   ipv4: https://cdn4.posase.net
   ipv6: https://cdn6.posase.net
-projects: [toolbox, data]
-defaults:
-  bandwidth_mbps: 150
-  request_mbps: 50
-  storage_gib: 100
-  concurrency: 8
-  interval_seconds: 300
+id: main-server
+name: 腾讯云
+priority: 1
+projects:
+  - "*"
+type: agent
