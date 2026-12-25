@@ -7,7 +7,7 @@ description: 查询项目、节点、版本清单与文件的路径、响应格�
 
 ## 任意节点启动
 
-Agent（v0.3.3 起）、R2 和官网都提供下列签名接口。以 [腾讯云](https://cdn.posase.net/api/v1/projects.json) 或 [R2](https://r2.pid.im/api/v1/projects.json) 为唯一入口即可查询，无需先请求 GitHub。
+从[当前目录入口](../integration/#entries)选任一可用地址即可启动。官网、Agent（v0.3.3 起）和对象存储均提供下列接口。客户端每次刷新签名目录时，从 `nodes.json` 的 `nodes[].endpoints` 获取最新入口，新增节点无需逐一配置。
 
 | 相对入口的 GET 路径 | 用途 |
 | --- | --- |
@@ -20,12 +20,12 @@ Agent（v0.3.3 起）、R2 和官网都提供下列签名接口。以 [腾讯云
 
 ## 中心接口
 
-本站中心地址为 `https://cdn.pid.im/api/v1/`。下列路径均相对于中心地址，返回包含 `key_id`、`payload`、`signature` 的签名信封。表中字段指验签后解析的 payload。
+从官网根地址拼接 `api/v1/` 即可访问中心接口。下列路径均相对于中心地址，返回包含 `key_id`、`payload`、`signature` 的签名信封。表中字段指验签后解析的 payload。
 
 | GET 路径 | 内容 |
 | --- | --- |
-| [projects.json](https://cdn.pid.im/api/v1/projects.json) | 项目列表、各项目的 `latest`、目录修订号和 `nodes_sha256` |
-| [nodes.json](https://cdn.pid.im/api/v1/nodes.json) | 节点 ID、启用状态、优先级、绑定项目与入口地址 |
+| [projects.json](../../api/v1/projects.json) | 项目列表、各项目的 `latest`、目录修订号和 `nodes_sha256` |
+| [nodes.json](../../api/v1/nodes.json) | 节点 ID、启用状态、优先级、绑定项目与入口地址 |
 | `nodes/ipv4.json`、`nodes/ipv6.json` | 指定地址族的独立入口 |
 | `projects/{id}/latest.json` | 中心发布的最新版本引用 |
 | `projects/{id}/versions.json` | 历史版本引用，节点可能已按保留策略清理文件 |
@@ -35,9 +35,9 @@ Agent（v0.3.3 起）、R2 和官网都提供下列签名接口。以 [腾讯云
 
 发布器为已发布的 GitHub Release 项目自动加入一个 `id: @github`、`type: github` 的内置条目，绑定信息在签名的 `nodes.json` 中。按类型区分来源，避免把 GitHub 当作 Agent 探测。
 
-- `endpoints.raw` 为 GitHub Raw 的目录根地址，本站可直接访问 [项目目录](https://raw.githubusercontent.com/jesongit/distributor/dist/api/v1/projects.json) 和 [节点目录](https://raw.githubusercontent.com/jesongit/distributor/dist/api/v1/nodes.json)。未指定发布仓库时该字段可空。
+- `endpoints.raw` 为 GitHub Raw 的目录根地址。保留路径前缀，拼接 `api/v1/projects.json` 和 `api/v1/nodes.json` 即可查询。未指定发布仓库时该字段可空。
 - GitHub 不提供 `status.json`。下载使用已验签清单中对应文件的 `sources[]`。有 `archive` 时该链接指向压缩包，不能作为解压后单个文件的直链。
-- 不访问 GitHub 的客户端仍可通过腾讯云或 R2 发现全部来源，跳过 GitHub 类型即可。
+- 不访问 GitHub 的客户端仍可通过任一镜像 发现全部来源，跳过 GitHub 类型即可。
 
 ## 节点接口
 

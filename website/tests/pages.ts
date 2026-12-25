@@ -345,6 +345,9 @@ try {
   await page.locator("#color-mode").selectOption("dark")
   await page.getByRole("link", { name: "接入指南", exact: true }).click()
   await page.waitForURL(site + prefix + "docs/integration/")
+  await page.getByRole("button", { name: "刷新入口" }).waitFor()
+  await see("暂时无法验证入口")
+  assert.equal(await page.locator("#entries a").count(), 0)
   await page.getByRole("heading", { level: 1, name: "项目下载接入指南" }).waitFor()
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark")
   assert.equal(

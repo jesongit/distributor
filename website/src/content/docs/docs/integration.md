@@ -5,24 +5,19 @@ description: 根据项目 ID 找到最新版，从就绪节点下载文件并验
 
 客户端只需知道**任一可达的目录入口、发布公钥和项目 ID**。所有公开接口都可以用 GET 读取，无需登录。项目决定发布哪些文件，客户端按清单中的相对路径选择文件。安装包、图片、JSON 和压缩包都遵循同一套流程。
 
-[项目目录](https://cdn.pid.im/api/v1/projects.json) · [节点目录](https://cdn.pid.im/api/v1/nodes.json) · [静态 API](../api/) · [Node.js 示例](https://github.com/jesongit/distributor/blob/main/examples/download.mjs)
+[项目目录](../../api/v1/projects.json) · [节点目录](../../api/v1/nodes.json) · [静态 API](../api/) · [Node.js 示例](https://github.com/jesongit/distributor/blob/main/examples/download.mjs)
 
-## 四个目录入口与三个下载来源
+## 自动发现目录入口
 
-| 目录入口 | 用途 |
-| --- | --- |
-| `https://cdn.posase.net` | 腾讯云镜像与签名目录 |
-| `https://r2.pid.im` | R2 镜像与签名目录 |
-| `https://cdn.pid.im` | 官网与签名目录 |
-| `https://raw.githubusercontent.com/jesongit/distributor/dist` | GitHub Raw 签名目录 |
+**首次启动**时，从上方「当前目录入口」选择一个可达地址，也可复制入口配置。建议至少保留两个不同网络的初始入口，允许用户手动补充。官网和 GitHub 均不可用时，指定任一可达的镜像即可。复制的配置是当时的快照。
 
-签名节点列表中 `type: github` 表示原生来源。这个条目的 `endpoints.raw` 用于读取目录，下载原始附件请使用清单中的 GitHub Releases 链接。只展示一次 GitHub。默认先用已就绪的镜像，最后考虑原始附件。
+**后续启动**时，从已知入口读取 `api/v1/projects.json` 和 `api/v1/nodes.json`，按下文验签。上方列表也通过这两个 API 生成，点击地址可查看对应的签名节点目录。
 
-## 不依赖 GitHub 启动
+1. 在通过验证的目录中选择最高修订。同修订内容冲突时停止更新。只在同一入口配对读取两份文件。
+2. 遍历启用的 `nodes[]`。Agent 和对象存储取 `endpoints.dual`、`ipv4`、`ipv6`，GitHub 取 `endpoints.raw`。保留路径前缀并去重，按节点 ID 合并不同线路。上方列表和示例只导出 HTTPS 地址。
+3. 保留初始入口作为恢复途径，用新目录**替换**旧的节点列表，持久化修订、摘要和可用地址。新增、停用和域名变更在发布后随目录更新。读取失败时保留上一次验证通过的结果。
 
-腾讯云 `https://cdn.posase.net`、R2 `https://r2.pid.im`、官网 `https://cdn.pid.im` 均可独立提供签名目录。即使无法连接 GitHub 和官网，客户端也能从一个可达节点发现所有公开项目和节点，获取最新版本清单。实际文件按节点绑定和同步进度提供。若当前入口没有文件，请从目录选择另一个就绪节点。
-
-首次安装建议内置至少两个不同网络的入口，并允许用户手动添加地址。并发读取各入口的目录，忽略超时、验签失败或两份目录不匹配的入口。优先采用通过校验的最高修订，同一修订内容冲突时停止更新。保存最近验签成功的目录及可用地址，供下次启动使用。只有仓库名、没有任何可访问地址的客户端无法自动发现节点。
+目录发现无需按项目筛选。实际下载前再检查项目绑定和同步状态。GitHub Raw 只用于读取目录，GitHub Releases 提供原始附件，默认优先尝试已就绪的镜像。
 
 ## 先试一次下载
 
@@ -39,16 +34,15 @@ node examples/download.mjs "<项目 ID>" "<HTTPS 节点入口>" "<文件相对�
 
 例如 `node examples/download.mjs toolbox github` 只列出 GitHub 原始附件，`node examples/download.mjs toolbox github update.json` 从 GitHub Releases 下载并校验。选择镜像时不会自动访问 GitHub 附件。
 
-可以用环境变量限制示例的目录入口，多个地址用英文逗号分隔。以下命令只需访问 R2，不请求官网或 GitHub。最后一条会列出可下载的文件。追加一个清单中的路径参数即可下载并校验。
+运行 `node examples/download.mjs --entries` 可通过 API 导出当前的 `bootstrap` JSON。示例默认用官网首次连接。用 `DIST_BOOTSTRAP` 指定任一入口即可独立运行，多个地址用英文逗号分隔，也可将「复制入口配置」得到的整段 JSON 作为环境变量的值。将下方占位符替换为上方列表中的镜像根地址，保留子路径。
 
 ```sh
-export DIST_BOOTSTRAP=https://r2.pid.im
-node examples/download.mjs
-node examples/download.mjs data
-node examples/download.mjs data https://r2.pid.im
+export DIST_BOOTSTRAP="<镜像根地址>"
+node examples/download.mjs --entries
+node examples/download.mjs "<项目 ID>" "$DIST_BOOTSTRAP"
 ```
 
-PowerShell 设置方式为 `$env:DIST_BOOTSTRAP="https://r2.pid.im"`。示例不在磁盘保存状态。正式应用需自行持久化已验证目录和最高修订。
+PowerShell 可在点击「复制入口配置」后执行 `$env:DIST_BOOTSTRAP = Get-Clipboard -Raw`，或使用 `$env:DIST_BOOTSTRAP="<镜像根地址>"`。示例不会主动连接新发现的主机，也不会在磁盘保存状态。正式应用应保存已验证的目录，按允许的地址范围使用新入口。
 
 ## 1. 确定项目的最新版本
 

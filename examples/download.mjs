@@ -3,9 +3,11 @@
 import assert from 'node:assert/strict'
 import { createHash, createPublicKey, verify } from 'node:crypto'
 
-// 自建时同时替换入口和经独立渠道核对的公钥。只指定一个节点也能完成发现。
-const roots = (process.env.DIST_BOOTSTRAP || 'https://cdn.posase.net,https://r2.pid.im,https://cdn.pid.im,https://raw.githubusercontent.com/jesongit/distributor/dist')
-  .split(',').map(s => s.trim()).filter(Boolean)
+// 初次连接使用官网或自选入口。node examples/download.mjs --entries 输出当前入口配置。
+const config = process.env.DIST_BOOTSTRAP?.trim() || 'https://cdn.pid.im'
+const entries = config.startsWith('{') ? JSON.parse(config).bootstrap : config.split(',')
+assert(Array.isArray(entries) && entries.every(s => typeof s === 'string'), '请提供入口地址或 bootstrap 配置')
+const roots = [...new Set(entries.map(s => s.trim()).filter(Boolean))]
 const rawKey = Buffer.from('1F/dBB/QXKyfeOp6SrMnNMTTJ6qXBg2L6SdBTkp8OmQ=', 'base64')
 const key = createPublicKey({ format: 'jwk', key: {
   kty: 'OKP', crv: 'Ed25519', x: rawKey.toString('base64url')
@@ -79,6 +81,26 @@ async function main(id, endpoint, path) {
   const { catalog, nodes, center, digest } = valid[0]
   assert(valid.every(a => a.catalog.revision !== catalog.revision || a.digest === digest),
     '同一修订出现不同目录，拒绝更新')
+  if (id === '--entries') {
+    const entries = new Set()
+    const add = value => {
+      if (!value) return
+      try {
+        const u = new URL(value)
+        if (u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash)
+          entries.add(trim(u.href))
+      } catch { /* 跳过无效地址 */ }
+    }
+    // 保留本次已验证的初始地址，节点以当前目录为准。
+    add(center.slice(0, -'api/v1/'.length))
+    for (const n of nodes.nodes.filter(n => n.enabled).sort((a,b) => a.priority - b.priority)) {
+      const ep = n.endpoints
+      if (n.type === 'github') add(ep.raw)
+      else if (n.type === 'agent' || n.type === 's3') [ep.dual, ep.ipv4, ep.ipv6].forEach(add)
+    }
+    console.log(JSON.stringify({ bootstrap: [...entries] }, null, 2))
+    return
+  }
   const projects = catalog.projects.filter(p => p.enabled && p.latest)
   if (!id) {
     for (const p of projects) console.log(p.id, p.latest.version)
