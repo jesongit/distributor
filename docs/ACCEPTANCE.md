@@ -163,3 +163,11 @@ Docker Hub 和 GHCR 的 repo 镜像索引为 `sha256:0c19e81930f875136447af20baa
 - Docker Buildx 在本地构建 repository 目标的 linux/amd64 和 linux/arm64 镜像。arm64 在模拟环境运行 `version`。amd64 的 `node tests/docker.mjs` 用现有 `posase/distributor:v0.3.3` 先同步 v1，再移除测试源文件，保留卷升级至本次本地镜像。两套目录、下载、双栈健康检查及断开上游后重建均通过。未推送镜像。
 - `npm run check`、15 项站点单测、Astro 构建、Wrangler Functions 本地编译、`npm run e2e` 及子路径 Pages 浏览器测试通过。浏览器流程验证项目创建、单次手动发布 v1、任务自动恢复默认 v2、两行独立就绪记录、v2 独立更新、首页摘要、公开下载和保留旧链接。早期测试只等待 v1 就绪导致提前探测 v2，已改为分别核对两套就绪记录。Pages 模拟旧站补充了 v2 目录 404。
 - 上游轮询 5 项、xdata 17 项 Python 单测、actionlint、注册表校验和离线模型通过。没有触发真实 GitHub 任务、向外部发送通知、修改业务仓库或写入真实 R2。原业务应用安装与升级、原生 arm64、生产域名及真实 R2 条件写入仍需独立验收。
+
+## v0.4.0 生产验收
+
+- 主仓库提交 `9b0c833` 的 [CI](https://github.com/jesongit/distributor/actions/runs/51975119769) 和[中心发布](https://github.com/jesongit/distributor/actions/runs/51975119884) 通过。dist 提交 `2615e84` 经固定公钥全量校验。相对 `7aedc9b`，v1 目录仅新增签名标记 `v2.json`，既有版本和项目清单未变。新目录含 data-11 和 v1.1.10，首次 v2 修订均为 1。
+- Docker Hub 和 GHCR 已发布双架构[仓库模式镜像](https://github.com/jesongit/distributor/actions/runs/51975142567)和[节点专用镜像](https://github.com/jesongit/distributor/actions/runs/51975148292)。生产 Agent 保留 v0.3.3 容器和数据备份。v0.4.0 原卷校验、健康检查及公网下载通过。
+- R2 首次建立 18,220 个资料对象与 2 个工具箱对象。Agent 和 R2 两个节点均通过 v1 旧链接抽检、v2 清单验签和 8 个资源组逐组抽样下载及摘要验证。官网浏览器实测两个项目均有两个可用节点。R2 对本次 `Python-urllib/3.14` 请求返回 403，带应用名称的 User-Agent 和 Chrome 可访问，接入应设置应用标识。
+- [R2 无变更增量复跑](https://github.com/jesongit/distributor/actions/runs/51975792763) 通过。没有再次上传 v2 资源，两个项目的 `synced_at` 均与首次就绪时相同。
+- [上游检查](https://github.com/jesongit/distributor/actions/runs/51975492148) 确认无变化并跳过发布。Wiki 已有 data-11，未发送跨仓库通知。本次未修改业务仓库，未手动发布 v1。旧版工具箱的实际跨版安装和后续新版本增量仍待业务发版时验证。
