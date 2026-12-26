@@ -17,24 +17,26 @@ import (
 )
 
 type Config struct {
-	GitHubProxy string   `yaml:"github_proxy"`
-	BundleRepo  string   `yaml:"bundle_repo"`
-	ID          string   `yaml:"id"`
-	Roots       []string `yaml:"roots"`
-	Keys        []string `yaml:"keys"`
-	Hosts       []string `yaml:"hosts"`
-	Projects    []string `yaml:"projects"`
-	Private     bool     `yaml:"private"`
-	Local       bool     `yaml:"test_loopback"`
-	Data        string   `yaml:"data"`
-	Listen4     string   `yaml:"listen4"`
-	Listen6     string   `yaml:"listen6"`
-	CORS        string   `yaml:"cors"`
-	Interval    int      `yaml:"interval_seconds"`
-	MaxBytes    int64    `yaml:"max_bytes"`
-	Concurrency int      `yaml:"concurrency"`
-	PerRequest  int      `yaml:"request_bps"`
-	Total       int      `yaml:"total_bps"`
+	RequireV2   bool                `yaml:"require_v2"`
+	V2Groups    map[string][]string `yaml:"v2_groups"`
+	GitHubProxy string              `yaml:"github_proxy"`
+	BundleRepo  string              `yaml:"bundle_repo"`
+	ID          string              `yaml:"id"`
+	Roots       []string            `yaml:"roots"`
+	Keys        []string            `yaml:"keys"`
+	Hosts       []string            `yaml:"hosts"`
+	Projects    []string            `yaml:"projects"`
+	Private     bool                `yaml:"private"`
+	Local       bool                `yaml:"test_loopback"`
+	Data        string              `yaml:"data"`
+	Listen4     string              `yaml:"listen4"`
+	Listen6     string              `yaml:"listen6"`
+	CORS        string              `yaml:"cors"`
+	Interval    int                 `yaml:"interval_seconds"`
+	MaxBytes    int64               `yaml:"max_bytes"`
+	Concurrency int                 `yaml:"concurrency"`
+	PerRequest  int                 `yaml:"request_bps"`
+	Total       int                 `yaml:"total_bps"`
 }
 type Ready struct {
 	Ref
@@ -112,6 +114,9 @@ func New(c Config) (*Agent, error) {
 	}
 	if e := a.recover(); e != nil {
 		return nil, e
+	}
+	if e := a.restoreV2(); e != nil {
+		return nil, fmt.Errorf("恢复 v2: %w", e)
 	}
 	if err := a.restoreMirror(); err != nil {
 		fmt.Fprintf(os.Stderr, "全局目录缓存校验失败，等待重新同步: %v\n", err)
@@ -338,6 +343,9 @@ func (a *Agent) Sync() error {
 	}
 	if err := a.syncMirror(found); err != nil {
 		errs = append(errs, fmt.Errorf("同步全局目录: %w", err))
+	}
+	if err := a.syncV2(); err != nil {
+		errs = append(errs, fmt.Errorf("同步 v2: %w", err))
 	}
 	if a.pruned != best.Revision {
 		if err := a.prune(best, allowed); err != nil {

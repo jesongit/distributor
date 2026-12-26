@@ -1,5 +1,13 @@
 [
   {
+    "kind": "project", "ok": false,
+    "value": {"id":"demo","name":"演示","enabled":true,"protocol":"dual","source":{"type":"github-release","repo":"example/demo"}}
+  },
+  {
+    "kind": "project", "ok": false,
+    "value": {"id":"demo","name":"演示","enabled":true,"protocol":"v3","source":{"type":"github-release","repo":"example/demo"}}
+  },
+  {
     "kind": "project",
     "ok": true,
     "value": {

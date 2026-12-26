@@ -42,7 +42,7 @@ func run(cmd string) error {
 	conf := fs.String("config", defaultConfig, "节点配置")
 	repo := fs.String("repo", os.Getenv("DIST_REPO"), "公开分发仓库 owner/repo")
 	nodeDefault := os.Getenv("DIST_NODE")
-	if cmd == "push" {
+	if cmd == "push" || cmd == "clean-v2" {
 		nodeDefault = ""
 	}
 	node := fs.String("node", nodeDefault, "已登记的节点 ID")
@@ -52,10 +52,15 @@ func run(cmd string) error {
 	reg := fs.String("registry", "registry", "注册表")
 	root := fs.String("out", "", "静态元数据目录，须显式指定")
 	dry := fs.Bool("dry-run", false, "预演")
+	confirm := fs.String("confirm", "", "clean-v2 预演返回的清理范围摘要，缺省只预演")
 	init := fs.Bool("init", false, "允许空历史首发")
 	local := fs.Bool("test-loopback", false, "允许测试回环 HTTP")
 	archive := fs.String("archive", "", "整包 ZIP 输出路径")
 	proxy := fs.String("github-proxy", os.Getenv("DIST_GITHUB_PROXY"), "GitHub 公开附件加速地址")
+	protocol := "v2"
+	if cmd == "publish" {
+		fs.StringVar(&protocol, "protocol", "v2", "发布协议 v2 或 v1（手动指定项目）")
+	}
 	only := fs.String("project", "", "指定项目")
 	skipCurrent := fs.Bool("if-changed", false, "推送时跳过已就绪的相同版本")
 	health := fs.String("health-url", "http://127.0.0.1:8080/healthz", "存活检查地址")
@@ -70,7 +75,7 @@ func run(cmd string) error {
 	keys := strings.Fields(os.Getenv("DIST_PUBLIC_KEYS"))
 	switch cmd {
 	case "help", "--help", "-h":
-		fmt.Println("distributor validate | publish | sync | agent | verify | verify-dist | bundle | push | clean | health | version")
+		fmt.Println("distributor validate | publish | sync | agent | verify | verify-dist | bundle | push | clean | clean-v2 | health | version")
 		fs.PrintDefaults()
 	case "version":
 		fmt.Println(version)
@@ -89,6 +94,29 @@ func run(cmd string) error {
 			return errors.New("需要 --archive、--out 和 --project")
 		}
 		return (dist.Publisher{Policy: pol, Root: *root, Keys: keys}).Bundle(*only, *archive)
+	case "clean-v2":
+		if *root == "" || *only == "" {
+			return errors.New("需要 --out 和 --project")
+		}
+		var a *dist.Agent
+		if *node == "" {
+			c, err := dist.ReadConfig(*conf)
+			if err != nil {
+				return err
+			}
+			a, err = dist.New(c)
+			if err != nil {
+				return err
+			}
+			if len(keys) == 0 {
+				keys = c.Keys
+			}
+		}
+		plan, err := (dist.Publisher{Policy: pol, Root: *root, Keys: keys, Only: *only, Dry: *dry}).CleanupV2(*node, a, *confirm)
+		if err == nil {
+			show(plan)
+		}
+		return err
 	case "verify-dist":
 		idx, e := (dist.Publisher{Root: *root, Keys: keys}).Verify()
 		if e == nil {
@@ -122,7 +150,11 @@ func run(cmd string) error {
 			p.Private = ed25519.NewKeyFromSeed(b)
 			p.Keys = append(keys, base64.StdEncoding.EncodeToString(p.Private[32:]))
 		}
-		idx, e := p.Publish(r)
+		if protocol == "v1" && *only == "" {
+			return errors.New("手动发布 v1 需要 --project")
+		}
+		p.Protocol = protocol
+		idx, e := p.PublishCatalog(r)
 		show(idx)
 		return e
 	case "sync", "agent", "verify", "clean":

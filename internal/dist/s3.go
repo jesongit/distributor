@@ -251,7 +251,7 @@ func (p Publisher) pushNode(idx Index, n Node, t Target) error {
 			}
 		}
 	}
-	return nil
+	return p.pushV2(b, n, &a)
 }
 
 // Use only manifests signed by this publisher and present on this target.

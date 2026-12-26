@@ -5,7 +5,17 @@ description: 根据项目 ID 找到最新版，从就绪节点下载文件并验
 
 客户端只需知道**任一可达的目录入口、发布公钥和项目 ID**。所有公开接口都可以用 GET 读取，无需登录。项目决定发布哪些文件，客户端按清单中的相对路径选择文件。安装包、图片、JSON 和压缩包都遵循同一套流程。
 
-[项目目录](../../api/v1/projects.json) · [节点目录](../../api/v1/nodes.json) · [静态 API](../api/) · [Node.js 示例](https://github.com/jesongit/distributor/blob/main/examples/download.mjs)
+[v2 目录](../../api/v2/catalog.json) · [v1 项目](../../api/v1/projects.json) · [v1 节点](../../api/v1/nodes.json) · [静态 API](../api/) · [v1 Node.js 示例](https://github.com/jesongit/distributor/blob/main/examples/download.mjs)
+
+## v2 增量接入
+
+后续版本默认发布到 v2。旧程序可通过 v1 获取最后一次手动发布的升级包。新程序按下列顺序读取静态接口，后文的 v1 接入说明仅供旧程序维护使用。
+
+1. 从同一根地址取得 `api/v2/catalog.json`，按下文相同的信封规则验签。核对 `protocol=2` 和 `kind=catalog`，分别记录 v2 目录和项目的最高修订。不要把 v1 修订号与 v2 相比较。
+2. 从目标项目的 `latest.path` 取得 `api/v2/{latest.path}`，验签并核对 payload 摘要、项目、版本、修订和 `kind=release`。选择 `groups[]` 中需要的组。
+3. 对每个 `indexes[]`，用 `api/v2/projects/{id}/index/{sha256}.json` 读取文件表。先核对原始字节的大小和 SHA-256。未变化的分片可复用本地已验证副本。查单个文件时，取规范化路径 UTF-8 字节的 SHA-256，选择 `prefix` 匹配的分片。
+4. 在绑定该项目的节点读取 `v2/ready/{id}.json`。核对节点、项目、版本、修订、快照摘要及所需组。文件路径取自索引，内容地址为 `v2/objects/{id}/sha256/{摘要前两位}/{完整摘要}`。复用本地校验通过的内容，只下载缺失文件。
+5. 校验所有必需文件后再切换整份本地快照。旧版程序需先通过原更新通道取得支持 v2 的程序，不会自动识别新协议。
 
 ## 自动发现目录入口
 

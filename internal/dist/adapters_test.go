@@ -81,12 +81,31 @@ func TestAdapters(t *testing.T) {
 	}
 	x.Source.Tiers = []string{"standard", "hd", "thumb"}
 	x.Source.ExtractJSON = true
+	bucket := testTargetV2(t, &reg)
 	idx, e := p.Publish(reg)
 	must(t, e)
 	if idx.Projects[0].Latest.Revision != 2 {
 		t.Fatal("没有新增修订")
 	}
+	p.Protocol = ""
+	_, e = p.Publish(reg)
+	must(t, e)
 	must(t, a.Sync())
+	p.SkipCurrent = true
+	must(t, p.PushSigned("bucket"))
+	assertFile(t, a, "/"+v2Object("demo", Sum([]byte("hello"))), 200, "hello")
+	// The fixture has identical bytes in all three image groups. Neither a
+	// follow-up signed check nor incremental R2 sync needs the image ZIPs.
+	for _, tier := range x.Source.Tiers {
+		delete(assets, "/download/"+scene.Reuse+"/images-"+tier+"-a.zip")
+	}
+	bucket.puts.Store(0)
+	_, e = p.Publish(reg)
+	must(t, e)
+	must(t, p.PushSigned("bucket"))
+	if bucket.puts.Load() != 0 {
+		t.Fatal("unchanged image written again")
+	}
 	a, e = New(a.Config)
 	must(t, e)
 	for _, tier := range x.Source.Tiers {

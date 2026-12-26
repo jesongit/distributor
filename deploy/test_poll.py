@@ -30,10 +30,25 @@ class PollTests(unittest.TestCase):
                     'payload': base64.b64encode(data),
                     'signature': base64.b64encode(key.sign(data))}
         keys = base64.b64encode(pub).decode()
-        self.assertEqual(poll.versions(envelope, keys), {'data': 'v1'})
-        envelope['payload'] = base64.b64encode(data.replace(b'v1', b'v2'))
         with self.assertRaises(ValueError):
             poll.versions(envelope, keys)
+        v2 = json.dumps(dict(protocol=2, kind='catalog', projects=json.loads(data)['projects'])).encode()
+        signed = dict(envelope, payload=base64.b64encode(v2), signature=base64.b64encode(key.sign(v2)))
+        self.assertEqual(poll.versions(signed, keys), {'data': 'v1'})
+        envelope = signed
+        envelope['payload'] = base64.b64encode(v2.replace(b'v1', b'v2'))
+        with self.assertRaises(ValueError):
+            poll.versions(envelope, keys)
+
+    @patch('poll.api')
+    def test_first_v2_publish(self, api):
+        api.side_effect = subprocess.CalledProcessError(1, 'gh', stderr=b'Not Found (HTTP 404)')
+        current = poll.current_versions('owner/dist', 'key')
+        api.assert_called_once_with('repos/owner/dist/contents/api/v2/catalog.json?ref=dist')
+        self.assertEqual(poll.check([project(tag='data-9')], current), (['data'], []))
+        api.side_effect = subprocess.CalledProcessError(1, 'gh', stderr=b'Forbidden (HTTP 403)')
+        with self.assertRaises(subprocess.CalledProcessError):
+            poll.current_versions('owner/dist', 'key')
 
     @patch('poll.subprocess.run')
     def test_same_tag_and_exclusions(self, run):

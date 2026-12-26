@@ -173,7 +173,7 @@ func (a *Agent) materialize(m Manifest, stage string) error {
 	}
 	for _, f := range m.Files {
 		ar := f.Archive
-		if ar == nil {
+		if ar == nil || valid(filepath.Join(a.Data, "cache", f.Hash), f.Hash, f.Size) {
 			plain = append(plain, f)
 			continue
 		}

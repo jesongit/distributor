@@ -33,6 +33,7 @@ jobs:
           go run ./cmd/distributor verify-dist --out out/snapshot/api/v1
           mkdir -p website/dist/api
           cp -R out/snapshot/api/v1 website/dist/api/
+          if test -d out/snapshot/api/v2; then cp -R out/snapshot/api/v2 website/dist/api/; fi
           test -z "$(find website/dist -type f -size +25M -print -quit)"
         env:
           DIST_PUBLIC_KEYS: ${{ vars.DIST_PUBLIC_KEYS }}
@@ -70,6 +71,7 @@ jobs:
           fi
           mkdir -p website/dist/api
           cp -R out/snapshot/api/v1 website/dist/api/
+          if test -d out/snapshot/api/v2; then cp -R out/snapshot/api/v2 website/dist/api/; fi
           (cd website && npx tsx scripts/downloads.ts dist)
           test -z "$(find website/dist -type f -size +25M -print -quit)"
         env:

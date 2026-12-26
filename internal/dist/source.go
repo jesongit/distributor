@@ -147,6 +147,10 @@ func (p Policy) resolve(x Project) (Manifest, error) {
 	s := x.Source
 	m := Manifest{1, x.ID, s.Version, 1, nil}
 	var files []File
+	verified := map[string]int64{}
+	for _, f := range p.previous {
+		verified[f.Hash] = f.Size
+	}
 	switch s.Type {
 	case "github-release":
 		api := p.API
@@ -211,6 +215,10 @@ func (p Policy) resolve(x Project) (Manifest, error) {
 		}
 		if f.Archive != nil {
 			return m, errors.New("外部清单应提供原始文件")
+		}
+		if size, ok := verified[f.Hash]; ok && s.Type == "manifest" && size == f.Size && rule == (Rule{}) {
+			m.Files = append(m.Files, f)
+			continue
 		}
 		out, e := p.inspect(&f, rule)
 		if e != nil {

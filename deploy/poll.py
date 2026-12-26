@@ -21,6 +21,17 @@ def api(path):
     return json.loads(result.stdout)
 
 
+def current_versions(repo, keys):
+    try:
+        index = api(f'repos/{repo}/contents/api/v2/catalog.json?ref=dist')
+    except subprocess.CalledProcessError as exc:
+        # The first v2 release is needed even if v1 already has this tag.
+        if b'(HTTP 404)' in (exc.stderr or b''):
+            return {}
+        raise
+    return versions(index, keys)
+
+
 def versions(envelope, keys):
     payload = base64.b64decode(envelope['payload'], validate=True)
     signature = base64.b64decode(envelope['signature'], validate=True)
@@ -32,8 +43,11 @@ def versions(envelope, keys):
             Ed25519PublicKey.from_public_bytes(key).verify(signature, payload)
         except InvalidSignature:
             continue
+        doc = json.loads(payload)
+        if doc.get('protocol') != 2 or doc.get('kind') != 'catalog':
+            raise ValueError('目录协议错误')
         return {p['id']: (p.get('latest') or {}).get('version')
-                for p in json.loads(payload)['projects'] if p['enabled']}
+                for p in doc['projects'] if p['enabled']}
     raise ValueError('中心目录验签失败')
 
 
@@ -89,8 +103,7 @@ def dispatch(repo, changed, failed):
 
 if __name__ == '__main__':
     repo = os.environ['GITHUB_REPOSITORY']
-    index = api(f'repos/{repo}/contents/api/v1/projects.json?ref=dist')
-    current = versions(index, os.environ['DIST_PUBLIC_KEYS'])
-    projects = (yaml.safe_load(p.read_text(encoding='utf-8'))
-                for p in sorted(Path('registry/projects').glob('*.yaml')))
+    current = current_versions(repo, os.environ['DIST_PUBLIC_KEYS'])
+    projects = [yaml.safe_load(p.read_text(encoding='utf-8'))
+                for p in sorted(Path('registry/projects').glob('*.yaml'))]
     sys.exit(dispatch(repo, *check(projects, current, os.environ.get('SLOW') == 'true')))

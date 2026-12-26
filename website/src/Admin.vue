@@ -27,7 +27,7 @@ import Deployment from "./Deployment.vue"
 import Editor from "./Editor.vue"
 import { api, ApiError } from "./client"
 import {pages,actor,lock,forget,remembered,repository} from "./pages-session"
-import { catalog, date, short, endpoint, labels } from "./catalog"
+import { catalog, date, short, endpoint, labels, metadata, size } from "./catalog"
 import { allProjects, projectIDs, read, serialize, type Config, type Kind, type Files } from "./config"
 const tabs = [
   ["overview", "概览", LayoutDashboard],
@@ -83,25 +83,29 @@ const rows = computed(() =>
       (!filter.value || String(x.enabled) === filter.value),
   ),
 )
-const latest = (id: string) =>
-  index.value.projects.find((x: Config) => x.id === id)?.latest
+const v2 = ref<Config[]>([])
+const v2Revision = ref(0)
+const published = computed(() => {
+  const ids = new Set(v2.value.map(p => p.id))
+  return [...v2.value, ...index.value.projects.filter((p: Config) => !ids.has(p.id))]
+})
+const latest = (id: string, protocol: number) =>
+  (protocol === 2 ? v2.value : index.value.projects).find((x: Config) => x.id === id)?.latest
 const matrix = computed(() =>
   nodes.value.flatMap((n) =>
     endpoint(n).flatMap(([k, u]) =>
-      projectIDs(n, projects.value).map((id: string) => {
-        const v = states.value[u]?.projects?.[id],
-          target = latest(id)
-        return {
-          n,
-          k,
-          u,
-          id,
-          v,
-          target,
-          status: projects.value.find((x) => x.id === id)?.enabled
-            ? result(n, u, id, target)
-            : "已停用",
-        }
+      projectIDs(n, projects.value).flatMap((id: string) => {
+        const project = projects.value.find((x) => x.id === id)
+        const protocols = latest(id, 1) ? [2, 1] : [2]
+        return protocols.map((protocol) => {
+          const key = protocol === 2 ? u.replace(/\/$/, "") + "/v2/ready/" + id + ".json" : u
+          const v = states.value[key]?.projects?.[id]
+          const target = latest(id, protocol)
+          return {
+            protocol, key, n, k, u, id, v, target,
+            status: project?.enabled ? result(n, key, id, target) : "已停用",
+          }
+        })
       }),
     ),
   ),
@@ -115,6 +119,10 @@ const visible = computed(() =>
       (!filter.value || x.status === filter.value),
   ),
 )
+function probeMatrix() {
+  const rows = visible.value.filter((x) => x.n.enabled)
+  return probe(rows.map((x) => x.key), new Map(rows.filter((x) => x.protocol === 2).map((x) => [x.key, x.id])))
+}
 const metrics = computed(() => [
   {
     label: "启用项目",
@@ -175,6 +183,18 @@ async function load() {
       state.value = s
     }),
   ])
+  v2.value = []
+  v2Revision.value = 0
+  if (projects.value.some(p => p.enabled)) {
+    try {
+      const doc = await metadata("catalog.json", 2)
+      if (doc.protocol !== 2 || doc.kind !== "catalog" || !Array.isArray(doc.projects)) throw Error("目录格式错误")
+      v2.value = doc.projects
+      v2Revision.value = doc.revision
+    } catch (e) {
+      if ((e as ApiError).status !== 404) error.value = "v2 目录尚不可用 · " + String(e)
+    }
+  }
   if (!projects.value.some((p) => p.enabled && p.id === choice.value))
     choice.value = projects.value.find((p) => p.enabled)?.id || ""
 }
@@ -277,6 +297,7 @@ function submit() {
       project: choice.value,
       action: action.value,
     })
+    action.value = "check"
     await load()
     note.value = "已提交 " + r.id + " · Agent 将在下次轮询时检查"
   })
@@ -358,7 +379,7 @@ onUnmounted(() => {
                 @click="
                   testing
                     ? cancel()
-                    : probe(visible.filter((x) => x.n.enabled).map((x) => x.u))
+                    : probeMatrix()
                 "
               >
                 <Activity />{{ testing ? "取消检测" : "检测节点" }}
@@ -392,11 +413,10 @@ onUnmounted(() => {
                 <div class="title">
                   <h3>最近发布</h3>
                   <span class="badge neutral"
-                    >静态目录 /
-                    {{ index.revision ? "r" + index.revision : "未发布" }}</span
+                    >{{ v2Revision ? "v2 / r" + v2Revision : index.revision ? "v1 / r" + index.revision : "未发布" }}</span
                   >
                 </div>
-                <div class="item" v-for="x in index.projects">
+                <div class="item" v-for="x in published">
                   <Package /><strong>{{ x.name }}</strong
                   ><span>{{ x.latest?.version || "待发布" }}</span
                   ><small>{{ short(x.latest?.sha256) }}</small
@@ -404,7 +424,7 @@ onUnmounted(() => {
                     分发矩阵 <ArrowRight />
                   </button>
                 </div>
-                <p class="empty" v-if="!index.projects.length">暂无公开版本</p>
+                <p class="empty" v-if="!published.length">暂无公开版本</p>
               </section>
               <div class="grid">
                 <section class="panel">
@@ -531,7 +551,7 @@ onUnmounted(() => {
                     <tbody>
                       <tr v-for="x in visible">
                         <td>
-                          <strong>{{ x.id }}</strong
+                          <strong>{{ x.id }} · v{{ x.protocol }}</strong
                           ><small
                             >{{ x.n.name }} · {{ labels[x.n.type] }}</small
                           >
@@ -546,6 +566,8 @@ onUnmounted(() => {
                         <td>
                           {{ x.v?.version || "未知"
                           }}<small>{{ short(x.v?.sha256) }}</small>
+                          <small v-if="x.protocol === 2 && x.v">{{ x.v.groups.join("、") }}</small>
+                          <small v-if="x.protocol === 2 && x.v?.added_objects != null">新增 {{ x.v.added_objects }} 个（{{ size(x.v.added_bytes) }}），复用 {{ x.v.reused_objects }} 个</small>
                         </td>
                         <td>
                           <span
@@ -580,7 +602,8 @@ onUnmounted(() => {
                       {{ p.name }}
                     </option></select
                   ><select v-model="action" aria-label="操作">
-                    <option value="check">检查并发布</option>
+                    <option value="check">检查并发布 v2</option>
+                    <option value="publish-v1">手动发布 v1（仅本次）</option>
                     <option value="dry-run">试运行</option>
                     <option value="sync">请求同步</option>
                     <option value="republish">重新发布</option></select
@@ -599,7 +622,7 @@ onUnmounted(() => {
                   <a :href="publishWorkflow" target="_blank" rel="noopener noreferrer">到 GitHub 运行 <ArrowUpRight /></a>
                 </p>
                 <p>
-                  中心每 5 分钟检查一次 GitHub 正式版，任务可能排队。需要提前检查时请选择「检查并发布」。Agent 自主轮询。
+                  中心每 5 分钟检查一次 GitHub 正式版，默认发布 v2。仅在旧客户端需要升级包时手动发布 v1。Agent 自主轮询。
                 </p>
                 <p v-if="nodes.some(isR2Node)">
                   发布新清单后，R2 同步结果显示在发布任务的 r2 作业中。每小时另有一次定时检查。手动同步请在

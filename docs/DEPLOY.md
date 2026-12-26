@@ -53,8 +53,8 @@ health 访问 /healthz，仅表示进程能应答。IPv6-only 改用 `health --h
 DIST_TARGETS 是仅发布进程可见的 JSON，键为节点 target 别名，值字段为 Endpoint、Bucket、Region、Prefix、Access、Secret。各节点独占前缀，非空前缀以 / 结束。R2 使用对应的 S3 HTTPS 地址和 auto 区域，密钥只给该桶必要的读写权限。对外只公开资源前缀，允许官网跨域 GET、HEAD、Range，暴露 ETag、Content-Length。无需公共写权限。S3 推送实现单次 PutObject，不支持超出后端单次上传限制的对象。
 
 1. 禁止强推和未授权的工作流修改。GitHub Pages 简化保存要求当前用户有权直接写 main。若仓库强制审查，请按原规则走 GitHub PR，或采用下方 Cloudflare 审查模式。保护 dist，仅允许可信发布任务写入。对 v* 正式标签设规则。镜像 PR 只构建，受保护的稳定标签生成版本、SHA 和 latest，预发布不更新 latest，手动仅 main 勾选 push 后推送 SHA。未发布前使用本地构建。
-2. 选择 GitHub Pages 或 Cloudflare Pages。后者创建直传项目，生产分支 main，关闭重复 Git 自动部署。配置环境后在可信 main 手动运行 publish 的 bootstrap。后续配置提交、refresh 事件、错峰定时和手动任务均只读 main。已有历史必须能验签。任务只提交 api/v1 下已签元数据。无变化跳过构建。失败项目保留旧指针，其他成功项目仍可发布。存储修复后手动执行 sync 或 republish 重验并重推，未带项目则处理全部目标。
-3. pages 工作流与发布后的复用工作流共享部署锁。每次重新构建 main，部署前重新读取并验证 dist，复制 api/v1 到 website/dist/api/v1。需单独重试时手动运行 pages。仅在手动部署 Cloudflare Pages 时从 website 运行 `npx wrangler pages deploy dist --branch main --project-name <项目名>`，必须先放入完整已验清单。仅推 dist 不会刷新网站。
+2. 选择 GitHub Pages 或 Cloudflare Pages。后者创建直传项目，生产分支 main，关闭重复 Git 自动部署。配置环境后在可信 main 手动运行 publish 的 bootstrap。后续配置提交、refresh 事件、错峰定时和手动任务均只读 main。已有历史必须能验签。默认使用 v2。仅手动执行 `publish-v1` 并指定项目才发布 v1。任务一并提交 api/v1、api/v2 和公开信任锚。无变化跳过构建。失败项目保留旧指针，其他成功项目仍可发布。存储修复后手动执行 sync 或 republish 重验并重推，未带项目则处理全部目标。
+3. pages 工作流与发布后的复用工作流共享部署锁。每次重新构建 main，部署前重新读取并验证 dist，复制 api/v1 和已有的 api/v2 到 website/dist/api/。需单独重试时手动运行 pages。仅在手动部署 Cloudflare Pages 时从 website 运行 `npx wrangler pages deploy dist --branch main --project-name <项目名>`，必须先放入完整已验清单。仅推 dist 不会刷新网站。
 4. Cloudflare Access 仅保护 /admin、/admin/*、/api/admin/*，同一个应用和受众，启用多因素策略。禁止 pages.dev 和预览主机访问管理功能，对替代域名应用同样限制或重定向。默认静态壳不含私有数据。Functions 在生产只接受 HOST 上的 HTTPS 及有效 JWT，拒绝 pages.dev。对管理路径额外启用边缘限频，进程内 90 次/人/分钟仅覆盖一个实例。核验匿名访问公开 JSON 正常，管理 API 被阻止。
 5. Cloudflare Functions 服务端的 GH_TOKEN 使用单仓库细粒度 PAT。限制 Contents、Pull requests、Actions 为读写，Checks、Metadata 为只读，禁止 Workflows 写权限和分支规则绕过。只授权指定服务账号并定期轮换。PAT 也用于绑定系统分支和变更树，轮换后旧 PR 的管理接口校验会失败，先处理在途 PR，旧历史可在 GitHub 核对后重新建立配置 PR。
 
@@ -62,7 +62,7 @@ DIST_TARGETS 是仅发布进程可见的 JSON，键为节点 target 别名，值
 
 ## 自动分发
 
-1. [检查上游版本](https://github.com/jesongit/distributor/actions/workflows/poll.yml) 每 5 分钟计划检查一次已启用的 GitHub Release 项目。GitHub Actions 可能延迟执行。它先用 `DIST_PUBLIC_KEYS` 验证 dist 分支的项目目录，再比对正式版标签。指定 `source.tag` 的项目遵循固定标签。仅使用工作流自带的 `GITHUB_TOKEN`，权限为 Contents 读取和 Actions 写入。
+1. [检查上游版本](https://github.com/jesongit/distributor/actions/workflows/poll.yml) 每 5 分钟计划检查一次已启用的 GitHub Release 项目。GitHub Actions 可能延迟执行。它先用 `DIST_PUBLIC_KEYS` 验证 dist 分支的 api/v2/catalog.json，再比对正式版标签。首次缺少 v2 目录时会请求建档。指定 `source.tag` 的项目遵循固定标签。仅使用工作流自带的 `GITHUB_TOKEN`，权限为 Contents 读取和 Actions 写入。
 2. 没有变化时无需下载附件或构建。一个项目变化时仅提交该项目。多个项目同时变化时合并为一次全量检查。上游请求失败会标记该轮异常，其他项目仍能提交。HTTP 和外部清单来源保留每 3 小时检查一次的计划。若在同一标签下补充附件，可从[后台](https://cdn.pid.im/admin/#jobs)执行「检查并发布」。已发布文件的内容仍不可覆盖。
 3. [发布工作流](https://github.com/jesongit/distributor/actions/workflows/publish.yml) 生成签名快照和节点同步包。有新快照或显式请求同步、重新发布时，发布成功后由独立的 `r2` 作业执行上传。它与[手动及定时任务](https://github.com/jesongit/distributor/actions/workflows/distributor-r2.yml) 共用上传代码及并发锁。在发布记录的 `r2` 查看结果。Pages 更新和 Agent 拉取互相独立。
 4. 在 Distributor 的 [xdata 环境](https://github.com/jesongit/distributor/settings/environments) 仅允许 main 分支部署。配置变量 `R2_ACCOUNT_ID` 和环境密钥 `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`，对象读写授权限定到现有桶 `planet-data`。发布签名私钥留在 publisher 环境。R2 无需上游仓库授权。详见[节点部署说明](../deploy/xdata/README.md)。

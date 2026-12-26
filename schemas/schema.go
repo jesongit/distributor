@@ -7,12 +7,15 @@ import (
 	"sync"
 )
 
-//go:embed *.v1.json
+//go:embed *.v1.json *.v2.json
 var files embed.FS
 var cache sync.Map
 
 func Validate(kind string, b []byte) error {
 	name := kind + ".v1.json"
+	if kind == "release" {
+		name = "release.v2.json"
+	}
 	s, ok := cache.Load(name)
 	if !ok {
 		c := js.NewCompiler()

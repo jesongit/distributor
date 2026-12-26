@@ -1,13 +1,17 @@
 import { ref } from "vue"
 import type { Config } from "./config"
 export const base = (import.meta.env?.BASE_URL || "/").replace(/\/?$/, "/")
-export async function metadata(path: string) {
-  const r = await fetch(base + "api/v1/" + path, { cache: "no-cache" })
-  if (!r.ok) throw Error("目录暂不可读 · HTTP " + r.status)
+export async function digest(bytes: ArrayBuffer) {
+  const data = await crypto.subtle.digest("SHA-256", bytes)
+  return Array.from(new Uint8Array(data), n => n.toString(16).padStart(2, "0")).join("")
+}
+export async function metadata(path: string, protocol: 1 | 2 = 1, hash?: string) {
+  const r = await fetch(base + "api/v" + protocol + "/" + path, { cache: "no-cache" })
+  if (!r.ok) throw Object.assign(Error("目录暂不可读 · HTTP " + r.status), { status: r.status })
   const env = await r.json()
-  return JSON.parse(
-    new TextDecoder().decode(Uint8Array.from(atob(env.payload), (x) => x.charCodeAt(0))),
-  )
+  const bytes = Uint8Array.from(atob(env.payload), (x) => x.charCodeAt(0))
+  if (hash && await digest(bytes.buffer) !== hash) throw Error("清单校验失败")
+  return JSON.parse(new TextDecoder().decode(bytes))
 }
 export function catalog() {
   const index = ref<Config>({ projects: [] }),
@@ -53,7 +57,7 @@ export function catalog() {
       return "已就绪"
     return "版本不符"
   }
-  async function probe(urls: string[]) {
+  async function probe(urls: string[], v2: Map<string, string> = new Map()) {
     if (testing.value) return
     const queue = [...new Set(urls)]
     testing.value = true
@@ -61,8 +65,8 @@ export function catalog() {
     await Promise.all(
       Array.from({ length: 3 }, async () => {
         while (queue.length && !control.signal.aborted) {
-          const u = queue.pop()!,
-            url = u.replace(/\/$/, "") + "/status.json"
+          const u = queue.pop()!, project = v2.get(u),
+            url = project ? u : u.replace(/\/$/, "") + "/status.json"
           if (location.protocol === "https:" && url.startsWith("http:")) {
             states.value[u] = { error: "HTTPS 页面无法检测 HTTP 入口，请用 curl 验证" }
             continue
@@ -77,11 +81,15 @@ export function catalog() {
               credentials: "omit",
               redirect: "error",
             })
-            states.value[u] = r.ok
-              ? await r.json()
-              : {
-                  error: r.status === 404 ? "缺少状态文件" : "HTTP " + r.status,
-                }
+            if (r.ok) {
+              const doc = await r.json()
+              states.value[u] = !project ? doc :
+                doc.protocol === 2 && Array.isArray(doc.groups) && doc.groups.length > 0
+                  ? { id: doc.node, projects: { [project]: doc } }
+                  : { error: "v2 就绪记录无效" }
+            } else states.value[u] = {
+              error: r.status === 404 ? "缺少状态文件" : "HTTP " + r.status,
+            }
             if (r.ok) elapsed.value[u] = Math.round(performance.now() - start)
           } catch {
             let msg = signal.aborted ? "超时" : "网络失败"

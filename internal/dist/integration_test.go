@@ -35,7 +35,7 @@ func fixture(t *testing.T) (Publisher, Registry, *Agent, *http.ServeMux, string)
 	t.Cleanup(s.Close)
 	root := t.TempDir()
 	mux.Handle("/api/", http.FileServer(http.Dir(root)))
-	p := Publisher{Policy: Policy{Hosts: []string{"127.0.0.1"}, Local: true, API: s.URL}, Root: filepath.Join(root, "api", "v1"), Init: true, Keys: []string{base64.StdEncoding.EncodeToString(key)}, Private: priv}
+	p := Publisher{Protocol: "v1", Policy: Policy{Hosts: []string{"127.0.0.1"}, Local: true, API: s.URL}, Root: filepath.Join(root, "api", "v1"), Init: true, Keys: []string{base64.StdEncoding.EncodeToString(key)}, Private: priv}
 	a, e := New(Config{ID: "edge", Roots: []string{s.URL}, Keys: p.Keys, Hosts: p.Hosts, Projects: []string{"demo"}, Local: true, Data: t.TempDir(), Concurrency: 4})
 	must(t, e)
 	r := Registry{[]Project{{Basic: Basic{"demo", "样例", "", true}, Source: Source{Type: "github-release", Repo: "example/demo"}}}, []Node{{Basic: Basic{"edge", "本地", "", true}, Projects: []string{"demo"}, Type: "agent", Endpoints: map[string]string{"ipv4": s.URL}}}}

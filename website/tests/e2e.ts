@@ -1,8 +1,11 @@
 import { chromium } from "playwright-core"
 import { createHash } from "node:crypto"
-import { mkdirSync } from "node:fs"
+import { mkdirSync, readFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { join } from "node:path"
 import assert from "node:assert/strict"
 import { local } from "./local"
+import { read, serialize } from "../src/config"
 const { repo, url, edge, close } = await local(18774, false)
 async function poll(check: () => Promise<boolean>) {
   const end = Date.now() + 30000
@@ -49,6 +52,7 @@ try {
   await click("新增项目")
   const advanced = page.locator("summary").filter({hasText:"高级设置"})
   await advanced.click()
+  assert.equal(await page.getByLabel("分发协议").count(), 0)
   await page.locator("summary").filter({hasText:"YAML 配置"}).click()
   const policy=page.getByLabel("版本保留策略")
   assert.equal(await policy.inputValue(),"latest")
@@ -88,12 +92,21 @@ try {
   await click("确认合并")
   await text("已合并")
   await click("发布任务")
+  const action = page.getByLabel("操作", { exact: true })
+  assert.equal(await action.inputValue(), "check")
+  await action.selectOption("publish-v1")
   await click("提交任务")
   await text("已提交")
   await poll(async () => repo.runs[0]?.status === "success")
+  assert.match(repo.runs[0].title, /publish-v1/)
+  assert.equal(await action.inputValue(), "check")
+  await click("提交任务")
+  await text("已提交")
+  await poll(async () => repo.runs.length === 2 && repo.runs[0]?.status === "success")
   await click("刷新")
   await text("成功")
   await click("分发矩阵")
+  await text("demo · v2")
   await click("检测节点")
   await text("待同步")
   await shot("pending")
@@ -102,8 +115,17 @@ try {
       (await (await fetch(edge + "/status.json")).json()).projects.demo
         ?.version === "r2",
   )
+  await poll(async () => {
+    const r = await fetch(edge + "/v2/ready/demo.json")
+    return r.ok && (await r.json()).version === "r2"
+  })
   await click("检测节点")
   await text("已就绪")
+  await page.locator(".matrix tbody tr").filter({hasText: "demo · v2"}).getByText("已就绪").waitFor()
+  const sha = repo.hash
+  const object = await fetch(edge + "/v2/objects/demo/sha256/" + sha.slice(0, 2) + "/" + sha)
+  assert.equal(object.status, 200)
+  assert.equal(createHash("sha256").update(Buffer.from(await object.arrayBuffer())).digest("hex"), sha)
   await shot("matrix")
   await page.setViewportSize({ width: 390, height: 844 })
   await shot("mobile")
@@ -129,11 +151,8 @@ try {
   await click("检测文件")
   await text("长度一致")
   await shot("files")
-  const href = await page
-    .locator('a[href*="/projects/demo/"]')
-    .first()
-    .getAttribute("href")
-  assert(href)
+  await page.locator('a[href*="/v2/objects/demo/"]').first().waitFor({state:"attached"})
+  const href = edge + "/projects/demo/r2/" + encodeURIComponent(filename)
   const data = await fetch(href)
   assert.equal(data.status, 200)
   const digest = createHash("sha256")
@@ -216,6 +235,31 @@ try {
     /enabled: true/,
   )
   console.log("新增、停用及恢复节点 PR 通过")
+  const state = await repo.snapshot()
+  const configPath = "registry/projects/demo.yaml"
+  const project = read(state.files[configPath])
+  project.source.version = "r3"
+  const change = await repo.create(state, {[configPath]: serialize(project)}, "maintainer@example.com")
+  assert(change.passed)
+  await repo.merge(change)
+  await repo.publish()
+  const dir = join(repo.root, "static")
+  execFileSync(process.execPath, ["--import","tsx","scripts/downloads.ts",dir])
+  const summary = JSON.parse(readFileSync(join(dir,"downloads.json"),"utf8"))
+  assert.equal(summary.demo.main.sha256,repo.hash)
+  assert.equal(summary.demo.main.group,"default")
+  await poll(async () => (await (await fetch(edge + "/v2/ready/demo.json")).json()).version === "r3")
+  assert.equal((await (await fetch(edge + "/status.json")).json()).projects.demo.version, "r2")
+  repo.disabled = true
+  await page.goto(url + "/#projects/demo")
+  await text("最新版 · r3")
+  await click("选择镜像")
+  const link = page.locator('a[href*="/v2/objects/demo/"]').first()
+  await link.waitFor()
+  const v2 = await fetch((await link.getAttribute("href"))!)
+  assert.equal(createHash("sha256").update(Buffer.from(await v2.arrayBuffer())).digest("hex"), repo.hash)
+  assert.equal((await fetch(href)).status, 200)
+  console.log("v1 升级入口保留、v2 项目页与对象下载通过")
 } catch (e) {
   console.log((await page.locator("body").innerText()).slice(-900))
   await page.screenshot({ path: "../out/error.png" })

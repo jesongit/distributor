@@ -10,7 +10,7 @@ on:
     inputs:
       action:
         type: choice
-        options: [check, dry-run, sync, republish, bootstrap]
+        options: [check, dry-run, sync, republish, bootstrap, publish-v1]
       project: {type: string}
       request_id: {type: string}
 permissions:
@@ -45,9 +45,10 @@ jobs:
           # xdata has its own protected job and credentials in this repository.
           DIST_DELEGATED_NODES: ${{ github.repository == 'jesongit/distributor' && format('xdata,{0}', vars.DIST_DELEGATED_NODES) || vars.DIST_DELEGATED_NODES }}
       - name: Publish verified snapshot bundles
-        if: success() && inputs.action != 'dry-run'
+        if: success() && inputs.action == 'publish-v1'
         run: bash deploy/bundles.sh
         env:
+          PROJECT: ${{ inputs.project }}
           GH_TOKEN: ${{ github.token }}
           DIST_HOSTS: ${{ vars.DIST_HOSTS }}
           DIST_PUBLIC_KEYS: ${{ vars.DIST_PUBLIC_KEYS }}

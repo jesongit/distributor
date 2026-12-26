@@ -19,6 +19,7 @@ const maxFile int64 = 16 << 30
 const maxMeta = 32 << 20
 
 type Policy struct {
+	previous    []File
 	cooldown    *atom.Int64
 	GitHubProxy string
 	Hosts       []string

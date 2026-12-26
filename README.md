@@ -1,10 +1,10 @@
 # Distributor
 
-**客户端接入**　[多入口下载指南](https://cdn.pid.im/docs/integration/) · [示例](examples/download.mjs)。Agent v0.3.3 和 R2 均提供完整的公开项目目录、节点目录与最新签名清单。客户端可在无法连接官网和 GitHub 时使用任一可达节点启动。
+**客户端接入**　[多入口下载指南](https://cdn.pid.im/docs/integration/) · [v1 示例](examples/download.mjs)。Agent v0.4.0 和 R2 均提供完整的公开项目目录、节点目录与最新签名清单。客户端可在无法连接官网和 GitHub 时使用任一可达节点启动。
 
 用于公开文件的版本发布和镜像。Go 程序负责生成签名清单、拉取快照、静态下载和 S3 推送。Astro、Starlight、Vue 3 共用一个 Pages 站点。GitHub Pages 工作台可直接管理公开仓库。
 
-[公开目录](https://cdn.pid.im/) · [管理后台](https://cdn.pid.im/admin/) · [签名元数据](https://cdn.pid.im/api/v1/projects.json) · [发布记录](https://github.com/jesongit/distributor/actions/workflows/publish.yml)
+[公开目录](https://cdn.pid.im/) · [管理后台](https://cdn.pid.im/admin/) · [v2 签名目录](https://cdn.pid.im/api/v2/catalog.json) · [发布记录](https://github.com/jesongit/distributor/actions/workflows/publish.yml)
 
 ## 管理节点和项目
 
@@ -17,6 +17,8 @@
 保存会直接提交到 main，自动触发发布。在「发布任务」查看结果，在「变更记录」预览恢复。已发布的节点可以直接复制部署命令。详细权限和注意事项见[发布环境](docs/DEPLOY.md#发布环境)。
 
 ## 自动更新
+
+**增量分发 v2**　所有项目默认发布 v2，Agent 和 R2 按内容摘要复用文件。需要向旧客户端提供升级包时，在后台「发布任务」中选择项目和「手动发布 v1（仅本次）」。下一次仍默认发布 v2。见 [接入与验收](docs/V2.md) 和 [协议架构](docs/ARCHITECTURE_V2.md)。
 
 [检查上游版本](https://github.com/jesongit/distributor/actions/workflows/poll.yml) 每 5 分钟计划运行一次。GitHub 正式版标签发生变化时，中心自动检查并发布。上游无需增加工作流。要提前检查某个项目，可在[发布任务](https://cdn.pid.im/admin/#jobs)中选择「检查并发布」。自建节点按自身间隔拉取，R2 支持发布后触发和每小时检查。详见[自动分发配置](docs/DEPLOY.md#自动分发)。
 

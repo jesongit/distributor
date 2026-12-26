@@ -251,10 +251,11 @@ export class Local implements Repo {
       return fail(409, "已有任务运行中")
     this.runs.unshift(row)
     const task =
-      action === "check" || action === "dry-run"
+      action === "check" || action === "dry-run" || action === "publish-v1"
         ? this.publish([
             "--project",
             project,
+            ...(action === "publish-v1" ? ["--protocol", "v1"] : []),
             ...(action === "dry-run" ? ["--dry-run"] : []),
           ])
         : run(binary, ["verify-dist", "--out", this.snapshotPath], {
@@ -340,7 +341,7 @@ export async function local(port = 18770, seed = true) {
         res.end(repo.asset)
         return
       }
-      const root = path.startsWith("/api/v1/")
+      const root = path.startsWith("/api/v1/") || path.startsWith("/api/v2/")
         ? join(repo.root, "static")
         : site
       const file = resolve(

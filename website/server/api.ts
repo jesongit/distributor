@@ -196,7 +196,7 @@ export async function api(
     if (endpoint === "dispatch") {
       if (
         !validID(data.project) ||
-        !["check", "dry-run", "sync", "republish"].includes(data.action) ||
+        !["check", "dry-run", "sync", "republish", "publish-v1"].includes(data.action) ||
         !s.files["registry/projects/" + data.project + ".yaml"] ||
         !read(s.files["registry/projects/" + data.project + ".yaml"]).enabled
       )

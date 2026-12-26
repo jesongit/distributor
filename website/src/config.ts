@@ -144,6 +144,13 @@ export function canonical(
     if (name !== "registry/" + kind + "/" + x.id + ".yaml")
       throw Error("文件名与 ID 不一致")
     validate(kind, x, hosts, local)
+    if (kind === "nodes")
+      for (const id of Object.keys(x.v2_groups || {})) {
+        const project = "registry/projects/" + id + ".yaml"
+        if ((!allProjects(x) && !x.projects.includes(id)) ||
+            (!Object.hasOwn(files, project) && !Object.hasOwn(changes, project)))
+          throw Error("v2 资源组未绑定项目 " + id)
+      }
     if (kind === "nodes" && !allProjects(x))
       for (const id of x.projects)
         if (

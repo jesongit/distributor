@@ -3,15 +3,29 @@ title: 静态 API
 description: 查询项目、节点、版本清单与文件的路径、响应格式和校验规则。
 ---
 
-读取公开资源无需登录。首次接入可按[项目下载接入指南](../integration/)运行示例。下表中的 `{id}` 是项目 ID，`{dir}` 是从 `latest.path` 去掉最后一个文件名后得到的完整相对目录。
+读取公开资源无需登录。新版本默认使用 v2，验签和文件选择步骤见[接入指南](../integration/)。
 
-## 任意节点启动
+## v2 增量下载
+
+| 相对入口的 GET 路径 | 用途 |
+| --- | --- |
+| `api/v2/catalog.json` | 签名项目目录、最新快照引用和节点绑定 |
+| `api/v2/{latest.path}` | 签名快照及资源组的分片索引 |
+| `api/v2/projects/{id}/index/{sha256}.json` | 文件路径、摘要和大小 |
+| `v2/ready/{id}.json` | 当前节点已同步的快照和资源组 |
+| `v2/objects/{id}/sha256/{摘要前两位}/{完整摘要}` | 内容对象 |
+
+## v1 旧版升级
+
+以下接口保留最后发布的 v1 版本。项目仅发布 v2 时，v1 项目目录不包含该项目。`{dir}` 是 v1 的 `latest.path` 去掉最后一个文件名后得到的相对目录。
+
+### 任意节点启动
 
 从[当前目录入口](../integration/#entries)选任一可用地址即可启动。官网、Agent（v0.3.3 起）和对象存储均提供下列接口。客户端每次刷新签名目录时，从 `nodes.json` 的 `nodes[].endpoints` 获取最新入口，新增节点无需逐一配置。
 
 | 相对入口的 GET 路径 | 用途 |
 | --- | --- |
-| `api/v1/projects.json` | 全部已发布项目与目标版本 |
+| `api/v1/projects.json` | 已发布 v1 的项目与目标版本 |
 | `api/v1/nodes.json` | 全部启用节点与实际绑定 |
 | `api/v1/projects/{id}/latest.json` | 已发布项目的最新签名引用 |
 | `api/v1/{latest.path}` | 当前版本的签名文件清单 |

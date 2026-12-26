@@ -22,10 +22,12 @@ const url = "http://127.0.0.1:18782",
   }
 const docker = (...args) =>
   execFileSync("docker", args, { encoding: "utf8", timeout: 90000 }).trim()
+let legacy = process.env.DIST_TEST_LEGACY_IMAGE
 const compose = (...args) =>
   execFileSync("docker", ["compose", "-p", id, ...args], {
     env: {
       ...process.env,
+      ...(legacy ? { DIST_IMAGE: legacy } : {}),
       DIST_CONFIG: env.DIST_CONFIG,
       DIST_PORT: env.DIST_PORT,
     },
@@ -73,49 +75,42 @@ try {
     }),
   )
   const { execFile } = await import("node:child_process")
-  await new Promise((yes, no) =>
-    execFile(
-      resolve(
-        process.platform === "win32"
-          ? "out/distributor.exe"
-          : "out/distributor",
+  for (const args of [["--protocol", "v1", "--project", "demo"], []])
+    await new Promise((yes, no) =>
+      execFile(
+        resolve(
+          process.platform === "win32"
+            ? "out/distributor.exe"
+            : "out/distributor",
+        ),
+        [
+          "publish",
+          ...args,
+          "--test-loopback",
+          "--init",
+          "--registry",
+          work,
+          "--out",
+          join(work, "www/api/v1"),
+        ],
+        { env },
+        (err) => (err ? no(err) : yes()),
       ),
-      [
-        "publish",
-        "--test-loopback",
-        "--init",
-        "--registry",
-        work,
-        "--out",
-        join(work, "www/api/v1"),
-      ],
-      { env },
-      (err) => (err ? no(err) : yes()),
-    ),
-  )
+    )
   server.close()
   compose("config", "--quiet")
   compose("up", "-d", "--no-build")
-  const container = compose("ps", "-q", "agent")
-  docker(
-    "run",
-    "-d",
-    "--rm",
-    "--name",
-    id,
-    "--network",
-    "container:" + container,
-    "-v",
-    join(work, "www") + ":/srv:ro",
-    "busybox:1.37",
-    "httpd",
-    "-f",
-    "-p",
-    "127.0.0.1:18782",
-    "-h",
-    "/srv",
-  )
-  started = true
+  function startSource() {
+    const container = compose("ps", "-q", "agent")
+    docker(
+      "run", "-d", "--rm", "--name", id,
+      "--network", "container:" + container,
+      "-v", join(work, "www") + ":/srv:ro",
+      "busybox:1.37", "httpd", "-f", "-p", "127.0.0.1:18782", "-h", "/srv",
+    )
+    started = true
+  }
+  startSource()
   const check = async () => {
     for (let i = 0; i < 30; i++) {
       const r = await fetch(
@@ -131,6 +126,25 @@ try {
             assert.equal(response.status, 200)
             assert.deepEqual(Buffer.from(await response.arrayBuffer()), readFileSync(join(work, "www/api/v1", name)))
           }
+          if (!legacy) {
+            const root = "http://127.0.0.1:18783/"
+            const ready = await fetch(root + "v2/ready/demo.json")
+            if (!ready.ok) {
+              await delay(500)
+              continue
+            }
+            const ref = await ready.json()
+            assert.equal(ref.protocol, 2)
+            assert.equal(ref.version, "v1")
+            assert.deepEqual(ref.groups, ["default"])
+            for (const name of ["catalog.json", ref.path]) {
+              const reply = await fetch(root + "api/v2/" + name)
+              assert.deepEqual(Buffer.from(await reply.arrayBuffer()), readFileSync(join(work, "www/api/v2", name)))
+            }
+            const sha = createHash("sha256").update(file).digest("hex")
+            const reply = await fetch(root + "v2/objects/demo/sha256/" + sha.slice(0,2) + "/" + sha)
+            assert.deepEqual(Buffer.from(await reply.arrayBuffer()), file)
+          }
           return
         }
       }
@@ -139,6 +153,16 @@ try {
     throw Error("容器未就绪")
   }
   await check()
+  if (legacy) {
+    docker("stop", id)
+    started = false
+    legacy = undefined
+    rmSync(join(work, "www/data"))
+    compose("up", "-d", "--no-build", "--force-recreate")
+    startSource()
+    await check()
+    console.log("旧版 Agent 原卷升级，断开资源上游后 v1 与 v2 下载通过")
+  }
   compose("exec", "-T", "agent", "/distributor", "health")
   compose(
     "exec",

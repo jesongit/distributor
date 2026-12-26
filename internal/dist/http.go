@@ -166,6 +166,9 @@ func (a *Agent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.Set("ETag", fmt.Sprintf("%q", hash))
 		h.Set("Cache-Control", "public, max-age=31536000, immutable")
 	}
+	if strings.HasPrefix(key, "/v2/objects/") {
+		h.Set("Content-Type", "application/octet-stream")
+	}
 	http.ServeContent(out, r, key, st.ModTime(), f)
 }
 func (a *Agent) Run(ctx context.Context) error {

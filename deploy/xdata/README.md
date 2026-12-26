@@ -17,6 +17,8 @@
 
 ## 更新任务与历史地址
 
+默认发布 [v2](../../docs/V2.md)，同步任务读取签名 `api/v2/catalog.json`，按项目列举桶内对象，先补齐缺件并回读校验，再提交 `v2/ready/{项目}.json`。桶授权必须允许在目标前缀列举、读取和写入。当 v2 目录已有 data 项目时，通知依据 v2 就绪记录，并携带 `protocol: 2`、`project: data`。仅有旧目录时沿用 v1 通知。上线前需让接收端支持新字段和对象路径。
+
 [旧版同步任务](https://github.com/jesongit/planet-data/actions/workflows/sync-r2.yml) 已停用。`xdata.pid.im` 的 `/planet-data.json`、`/releases/` 和 `/images/` 保留旧内容。不要将旧入口用作最新版本回退。
 
 [发布任务](../../.github/workflows/publish.yml) 在发布新快照后运行独立的 `r2` 作业。[本仓库 R2 工作流](../../.github/workflows/distributor-r2.yml) 在每小时第 47 分钟计划运行。两种入口及手动任务共享一把并发锁。每次取得锁后从 [dist 分支](https://github.com/jesongit/distributor/tree/dist/api/v1) 读取签名数据，校验后镜像 `/api/v1/` 下的目录及最新清单，同步 `/projects/` 并更新 `/status.json`。中心目标和本地就绪状态分别展示。

@@ -193,9 +193,24 @@ func (p Policy) business(m Manifest, s Source, assets []File) (Manifest, error) 
 		}
 		f := File{name, a.Size, a.SHA256, []string{base + a.Tag + "/" + name}, nil, "offline"}
 		expand := tier != "" && tier != "original" && s.Extract
-		entries, e := p.inspectWith(&f, Rule{Unzip: expand, To: "images-" + tier}, func(*zip.Reader) error { return nil })
-		if e != nil {
-			return m, e
+		// The signed package index binds this exact ZIP. Recheck all cached
+		// member paths and hashes against the current business index below.
+		var entries []File
+		known := false
+		for _, old := range p.previous {
+			if old.Path == name && old.Hash == f.Hash && old.Size == f.Size && old.Group == "offline" {
+				known = true
+			}
+			if ar := old.Archive; expand && ar != nil && ar.Hash == f.Hash && ar.Size == f.Size && old.Path == "images-"+tier+"/"+ar.Member {
+				old.Sources = f.Sources
+				entries = append(entries, old)
+			}
+		}
+		if !known || expand && len(entries) == 0 {
+			entries, e = p.inspectWith(&f, Rule{Unzip: expand, To: "images-" + tier}, func(*zip.Reader) error { return nil })
+			if e != nil {
+				return m, e
+			}
 		}
 		m.Files = append(m.Files, f)
 		if expand {

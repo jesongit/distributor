@@ -19,10 +19,10 @@ import {
 } from "lucide-vue-next"
 import Globe from "./Globe.vue"
 import { base, catalog, metadata, releaseAsset, endpoint, labels } from "./catalog"
-import { downloadSummary, downloadURL } from "./downloads"
+import { downloadSummary, downloadURL, fileIndexV2 } from "./downloads"
 import type { Config } from "./config"
 const props = defineProps<{ repo: string }>()
-const { index, nodes, error, loading, refresh, probe, testing, cancel, result, elapsed } = catalog()
+const { index, nodes, states, error, loading, refresh, probe, testing, cancel, result, elapsed } = catalog()
 const size = (n: number) =>
   n >= 1e6 ? (n / 1e6).toFixed(2) + " MB" : n >= 1000 ? (n / 1000).toFixed(1) + " KB" : n + " B"
 const section = ref("home")
@@ -77,15 +77,21 @@ const cards = computed(() =>
     )
     .sort((a, b) => Number(isApp(b)) - Number(isApp(a))),
 )
-function source(n: Config, p: Config, network = "") {
+const stateKey = (u: string, p: Config) => p.latest?.protocol === 2 ? u.replace(/\/$/, "") + "/v2/ready/" + p.id + ".json" : u
+function source(n: Config, p: Config, network = "", file?: Config) {
   const entries = routes(n).filter(([k]) => !network || network === k)
-  const best = entries.find(([, u]) => result(n, u, p.id, p.latest) === "已就绪")
+  const check = (u: string) => {
+    const key = stateKey(u,p), state = result(n, key, p.id, p.latest)
+    if (state === "已就绪" && p.latest?.protocol === 2 && file && !states.value[key].projects[p.id].groups.includes(file.group)) return "未同步此组"
+    return state
+  }
+  const best = entries.find(([, u]) => check(u) === "已就绪")
   const status = best
     ? "已就绪"
     : testing.value
       ? "检测中"
       : entries.length
-        ? result(n, entries[0][1], p.id, p.latest)
+        ? check(entries[0][1])
         : "无此线路"
   return { n, url: best?.[1] || "", network: best?.[0], status }
 }
@@ -109,8 +115,8 @@ const groups = computed(() =>
       const items = shown.value
         .filter((p) => n.projects.includes(p.id))
         .map((p) => {
-          const s = source(n, p, family.value)
           const file = summaries.value[p.id]?.main
+          const s = source(n, p, family.value, file)
           return {
             p,
             file,
@@ -164,13 +170,13 @@ const options = computed(() => {
   if (!item.value) return []
   const { p, file } = item.value
   const list = bound(p).map((n) => {
-    const s = source(n, p, routeChoice.value)
+    const s = source(n, p, routeChoice.value, file)
     return {
       n,
       url: s.url ? downloadURL(s.url, p.latest, file) : "",
       status: s.status,
       network: s.network ? labels[s.network] : "",
-      ms: elapsed.value[s.url],
+      ms: elapsed.value[stateKey(s.url,p)],
     }
   })
   const original = releaseAsset(file)
@@ -237,7 +243,7 @@ function loadManifest(p: Config) {
   if (!requests.has(path)) {
     requests.set(
       path,
-      metadata(path)
+      (p.latest.protocol === 2 ? fileIndexV2(p) : metadata(path))
         .then((m) => {
           summaries.value[p.id] = downloadSummary(p, m)
           return m
@@ -281,7 +287,16 @@ async function copy(url: string) {
     window.prompt("复制链接", url)
   }
 }
-const inspect = () => probe(mirrors.value.flatMap((n) => routes(n).map(([, u]) => u)).reverse())
+function inspect() {
+  const keys = new Map<string, string>()
+  const urls = mirrors.value.flatMap((n) => routes(n).map(([, u]) => {
+    for (const p of activeProjects.value) {
+      if (p.latest?.protocol === 2 && n.projects.includes(p.id)) keys.set(stateKey(u,p),p.id)
+    }
+    return u
+  })).reverse()
+  return probe([...urls, ...keys.keys()], keys)
+}
 let requestId = 0
 async function selectTab() {
   const turn = ++requestId
@@ -325,6 +340,20 @@ async function selectTab() {
 async function start() {
   await refresh()
   if (error.value) return
+  try {
+    const doc = await metadata("catalog.json",2)
+    if (doc.protocol !== 2 || doc.kind !== "catalog") throw Error("v2 目录无效")
+    const migrated = doc.projects
+    const ids = new Set(migrated.map((p: Config) => p.id))
+    const projects = index.value.projects.filter((p: Config) => !ids.has(p.id))
+    index.value.projects = projects.concat(migrated.map((p: Config) => ({...p,latest:{...p.latest,protocol:2}})))
+    for (const n of nodes.value) {
+      const current = doc.nodes.find((other: Config) => other.id === n.id)
+      n.projects = n.projects.filter((id: string) => !ids.has(id)).concat(current?.projects.filter((id: string) => ids.has(id)) || [])
+    }
+  } catch {
+    // An existing site may serve only the original directory.
+  }
   void previews()
   void inspect()
   void selectTab()

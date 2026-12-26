@@ -195,7 +195,7 @@ export async function operation(action: string, data: Config = {}) {
         !current ||
         !validID(project) ||
         !read(current.files["registry/projects/" + project + ".yaml"]).enabled ||
-        !["check", "dry-run", "sync", "republish"].includes(action)
+        !["check", "dry-run", "sync", "republish", "publish-v1"].includes(action)
       )
         throw Error("请检查项目和任务类型")
 

@@ -184,6 +184,13 @@ func (a *Agent) retire(idx Index, allowed []string, preview *[]string) error {
 		}
 	}
 	live := map[string]bool{}
+	a.mu.RLock()
+	for name, hash := range a.paths {
+		if strings.HasPrefix(name, "/v2/objects/") {
+			live[hash] = true
+		}
+	}
+	a.mu.RUnlock()
 	for _, m := range active {
 		dir := Dir(m.Project, m.Version)
 		if !remove[dir] {

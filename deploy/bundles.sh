@@ -4,7 +4,7 @@ set -euo pipefail
 tag=dist-bundles-v1
 root=out/snapshot/api/v1
 out/distributor verify-dist --out "$root" >out/bundle-index.json
-jq -r '.projects[] | select(.enabled and .latest) | [.id,.latest.sha256] | @tsv' out/bundle-index.json >out/bundle-list
+jq -r --arg project "$PROJECT" '.projects[] | select(.id == $project and .enabled and .latest) | [.id,.latest.sha256] | @tsv' out/bundle-index.json >out/bundle-list
 [[ -s out/bundle-list ]] || exit 0
 if ! gh release view "$tag" --json assets --jq '.assets[] | select(.state=="uploaded") | .name' >out/bundle-assets; then
   gh release create "$tag" --prerelease --latest=false --target "$(git rev-parse HEAD)" \

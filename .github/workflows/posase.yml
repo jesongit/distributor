@@ -15,8 +15,8 @@ jobs:
     env:
       # Promote the exact tested Docker Hub image, including both architectures.
       VARIANT: ${{ inputs.variant }}
-      REPO_IMAGE: docker.io/posase/distributor@sha256:a6d63ce2da72c6bd5da1687e92cc38849058e0bef7a87704672e784b29d49b69
-      POSASE_IMAGE: docker.io/posase/distributor@sha256:98ad4c16b8a78546a1018d11f017f42fc2084a81ece6f4ab9c72b760a92e3bd8
+      REPO_IMAGE: docker.io/posase/distributor@sha256:f3252f31ee8626e745b5d5b2f6a16f95dc3f656bf477a43b896412fb8572d808
+      POSASE_IMAGE: docker.io/posase/distributor@sha256:87055a9cf17953f65045cb4dae851decdf839efeb976cc7c54cc1a7d4e60f516
     steps:
       - name: Check the public node image
         run: |
@@ -40,7 +40,7 @@ jobs:
           dest="docker://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/distributor"
           if [ "$VARIANT" = repo ]; then
             skopeo copy --all --preserve-digests "docker://$REPO_IMAGE" "$dest:repo"
-            skopeo copy --all --preserve-digests "$dest:repo" "$dest:v0.3.3"
+            skopeo copy --all --preserve-digests "$dest:repo" "$dest:v0.4.0"
             skopeo copy --all --preserve-digests "$dest:repo" "$dest:latest"
           else
             skopeo copy --all --preserve-digests "docker://$POSASE_IMAGE" "$dest:posase"

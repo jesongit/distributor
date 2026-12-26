@@ -61,13 +61,14 @@ type Defaults struct {
 }
 type Node struct {
 	Basic
-	Defaults  *Defaults         `json:"defaults,omitempty"`
-	Type      string            `json:"type"`
-	Projects  []string          `json:"projects"`
-	Endpoints map[string]string `json:"endpoints"`
-	Priority  int               `json:"priority"`
-	Region    string            `json:"region,omitempty"`
-	Target    string            `json:"target,omitempty"`
+	V2Groups  map[string][]string `json:"v2_groups,omitempty"`
+	Defaults  *Defaults           `json:"defaults,omitempty"`
+	Type      string              `json:"type"`
+	Projects  []string            `json:"projects"`
+	Endpoints map[string]string   `json:"endpoints"`
+	Priority  int                 `json:"priority"`
+	Region    string              `json:"region,omitempty"`
+	Target    string              `json:"target,omitempty"`
 }
 type Registry struct {
 	Projects []Project
@@ -184,6 +185,9 @@ func (m Manifest) Ref() Ref {
 	return Ref{m.Project, m.Version, m.Revision, Sum(JSON(m)), fmt.Sprintf("%s/r%d.json", Dir(m.Project, m.Version), m.Revision)}
 }
 func (m Manifest) Check(p Policy) error {
+	return m.validate(&p)
+}
+func (m Manifest) validate(p *Policy) error {
 	if err := schemas.Validate("manifest", JSON(m)); err != nil || len(JSON(m)) > 17<<20 {
 		return errors.New("清单字段不合法")
 	}
@@ -198,8 +202,8 @@ func (m Manifest) Check(p Policy) error {
 			return errors.New("非法归档")
 		}
 		for _, u := range f.Sources {
-			if e := p.Allow(u); e != nil {
-				return e
+			if p != nil && p.Allow(u) != nil {
+				return denied
 			}
 		}
 	}
@@ -278,7 +282,8 @@ func Load(root string, p Policy) (Registry, error) {
 				}
 				// Expand only in the registry. Signed v1 snapshots and upload
 				// workers continue to receive a deterministic list of real IDs.
-				if len(n.Projects) == 1 && n.Projects[0] == "*" {
+				allProjects := len(n.Projects) == 1 && n.Projects[0] == "*"
+				if allProjects {
 					n.Projects = make([]string, 0, len(r.Projects))
 					for _, project := range r.Projects {
 						if project.Enabled && !project.Archived {
@@ -289,6 +294,11 @@ func Load(root string, p Policy) (Registry, error) {
 				for _, id := range n.Projects {
 					if !ids[id] {
 						return r, errors.New("项目未登记 " + id)
+					}
+				}
+				for id := range n.V2Groups {
+					if !ids[id] || !allProjects && !slices.Contains(n.Projects, id) {
+						return r, errors.New("v2 资源组未绑定项目 " + id)
 					}
 				}
 				for family, u := range n.Endpoints {

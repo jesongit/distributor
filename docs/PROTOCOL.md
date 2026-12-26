@@ -1,5 +1,7 @@
 # v1 协议和授权
 
+所有项目默认发布 [v2 协议](V2.md)。手动发布 v1 只影响所选项目的当次发布。v1 的固定路径和旧版升级入口保持独立。
+
 客户端接入步骤见[项目下载接入指南](../website/src/content/docs/docs/integration.md)，可用[联调示例](../examples/download.mjs)对照实际下载结果。
 
 Publisher 读取 main 上的严格 YAML（schemas/*.v1.json），只信任运维在环境设置的主机和桶。文件按相对路径排序，NFC，大小写折叠后不能重复。原始版本另存，安全短标签直接作目录，其余使用 ~ 加 SHA-256。公开目录为 /api/v1，下文省略前缀。projects.json、nodes.json 和 nodes/{ipv4,ipv6}.json 按登记内容与目标变化递增 revision。projects/{id}/latest.json 和 versions.json 引用 {version}/r{revision}.json，不可变清单另有 manifest.json 新修订别名。只改变源地址也需更新修订。业务版本不能退回已被替代的旧版本。

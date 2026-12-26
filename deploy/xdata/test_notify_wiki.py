@@ -1,3 +1,4 @@
+import base64
 import json
 import subprocess
 import unittest
@@ -29,6 +30,21 @@ class TestNotification(unittest.TestCase):
         wiki.notify('', self.send)
         self.verify.assert_not_called()
         self.send.assert_not_called()
+
+    @patch('push.Path.is_file', return_value=True)
+    def test_v2_requires_v2_ready(self, _):
+        ref = REF | dict(path='projects/data/releases/3.json')
+        doc = dict(projects=[dict(id='data', enabled=True, latest=ref)],
+                   nodes=[dict(test_push.TestTarget.node, projects=['data'])])
+        self.read.return_value = json.dumps(dict(payload=base64.b64encode(json.dumps(doc).encode()).decode()))
+        ready = dict(ref, protocol=2, node='xdata')
+        send = Mock(side_effect=[ready, dict(releaseSequence=8), None])
+        wiki.notify('test', send)
+        self.assertEqual(send.call_args_list[0].args, ('r2.pid.im', '/v2/ready/data.json'))
+        payload = EVENT['client_payload'] | dict(protocol=2, project='data')
+        self.assertEqual(send.call_args.args[-1]['client_payload'], payload)
+        with self.assertRaises(wiki.NotificationError):
+            wiki.notify('test', Mock(return_value=ready | dict(protocol=1)))
 
     def test_unverified_snapshot(self):
         self.verify.side_effect = subprocess.CalledProcessError(1, 'verify-dist')

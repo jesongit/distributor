@@ -74,6 +74,7 @@ await page.route("**/*", async (route) => {
       projects: { demo: behind ? { ...latest, revision: 1 } : latest },
     })
   if (url.origin === site && path.startsWith(prefix)) {
+    if (path === prefix + "api/v2/catalog.json") return json({}, 404)
     if (path === prefix) return route.fulfill({ path: join(dir, "index.html") })
     if (path === prefix + "downloads.json")
       return json({
@@ -205,6 +206,7 @@ await page.route("**/*", async (route) => {
   if (p.endsWith("/dispatches")) {
     assert.equal(data.ref, "main")
     assert.equal(data.inputs.project, "demo")
+    assert.equal(data.inputs.action, writes === 4 ? "publish-v1" : "check")
     return json({})
   }
   throw Error("Unexpected request " + path)
@@ -297,8 +299,11 @@ try {
   assert.equal(writes, 3)
   await unlock()
   await see("已连接的 GitHub 账号 owner")
+  const operation = page.getByLabel("操作", {exact:true})
+  await operation.selectOption("publish-v1")
   await click("提交任务")
   await see("已提交")
+  assert.equal(await operation.inputValue(), "check")
   assert.equal(writes, 4)
   await click("提交任务")
   await see("已提交")
