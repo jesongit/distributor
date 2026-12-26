@@ -42,7 +42,8 @@ jobs:
           DIST_PUBLIC_KEYS: ${{ vars.DIST_PUBLIC_KEYS }}
           DIST_SIGN_SEED: ${{ secrets.DIST_SIGN_SEED }}
           DIST_TARGETS: ${{ secrets.DIST_TARGETS }}
-          DIST_DELEGATED_NODES: ${{ vars.DIST_DELEGATED_NODES }}
+          # xdata has its own protected job and credentials in this repository.
+          DIST_DELEGATED_NODES: ${{ github.repository == 'jesongit/distributor' && format('xdata,{0}', vars.DIST_DELEGATED_NODES) || vars.DIST_DELEGATED_NODES }}
       - name: Publish verified snapshot bundles
         if: success() && inputs.action != 'dry-run'
         run: bash deploy/bundles.sh
@@ -50,13 +51,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DIST_HOSTS: ${{ vars.DIST_HOSTS }}
           DIST_PUBLIC_KEYS: ${{ vars.DIST_PUBLIC_KEYS }}
-      - name: Request R2 sync after a successful publication
-        if: success() && steps.release.outputs.deploy == 'yes' && github.repository == 'jesongit/distributor'
-        run: python3 deploy/notify_r2.py
-        env:
-          GH_TOKEN: ${{ secrets.DIST_R2_TOKEN }}
-          PROJECT: ${{ inputs.project }}
-          DIST_DELEGATED_NODES: ${{ vars.DIST_DELEGATED_NODES }}
+  r2:
+    needs: publish
+    if: needs.publish.outputs.deploy == 'yes' && github.repository == 'jesongit/distributor'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/distributor-r2.yml
+    with:
+      full: ${{ inputs.action == 'republish' || inputs.action == 'sync' }}
   pages:
     needs: publish
     if: always() && needs.publish.outputs.deploy == 'yes'

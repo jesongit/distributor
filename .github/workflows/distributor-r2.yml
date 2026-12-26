@@ -1,7 +1,18 @@
 name: 同步 r2.pid.im
 on:
+  schedule:
+    - cron: '47 * * * *'
   workflow_dispatch:
+    inputs:
+      full:
+        description: 重新校验已就绪版本的全部文件
+        type: boolean
+        default: true
   workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -19,6 +30,7 @@ jobs:
           persist-credentials: false
       - uses: ./deploy/xdata
         with:
+          full: ${{ inputs.full || false }}
           account: ${{ vars.R2_ACCOUNT_ID }}
           access: ${{ secrets.R2_ACCESS_KEY_ID }}
           secret: ${{ secrets.R2_SECRET_ACCESS_KEY }}

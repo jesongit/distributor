@@ -1,8 +1,27 @@
 """Start the signed R2 publisher without persisting credentials or passing them on argv."""
+import base64
 import json
 import os
+from pathlib import Path
 import re
+import subprocess
 import sys
+
+ROOT = 'out/snapshot/api/v1'
+BIN = 'out/distributor'
+
+
+def enabled(envelope):
+    nodes = json.loads(base64.b64decode(envelope['payload'], validate=True))['nodes']
+    matches = [node for node in nodes if node['id'] == 'xdata']
+    if not matches:
+        return False
+    node, = matches
+    if not node['enabled']:
+        return False
+    if node['type'] != 's3' or node['target'] != 'xdata' or node['endpoints'].get('dual') != 'https://r2.pid.im':
+        raise ValueError('xdata 与固定存储目标不一致')
+    return True
 
 
 def target(env):
@@ -19,14 +38,22 @@ def target(env):
     }}
 
 
-if __name__ == '__main__':
-    env = dict(os.environ)
-    env['DIST_TARGETS'] = json.dumps(target(env))
-    for name in ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY']:
-        del env[name]
-    args = ['out/distributor', 'push', '--node', 'xdata', '--out', 'out/snapshot/api/v1']
-    if sys.argv[1:] == ['--if-changed']:
+def sync(options, env):
+    args = [BIN, 'push', '--node', 'xdata', '--out', ROOT]
+    if options == ['--if-changed']:
         args.append('--if-changed')
-    elif sys.argv[1:]:
+    elif options:
         raise ValueError('不支持的参数')
-    os.execve(args[0], args, env)
+    # Verify even when the node is absent. A damaged snapshot must never count as a skip.
+    subprocess.run([BIN, 'verify-dist', '--out', ROOT], check=True, stdout=subprocess.DEVNULL,
+                   env={'DIST_PUBLIC_KEYS': env['DIST_PUBLIC_KEYS']})
+    if not enabled(json.loads(Path(ROOT, 'nodes.json').read_bytes())):
+        print('签名目录未启用 xdata，跳过上传')
+        return
+    child = {k: env[k] for k in ('DIST_PUBLIC_KEYS', 'DIST_HOSTS')}
+    child['DIST_TARGETS'] = json.dumps(target(env))
+    os.execve(BIN, args, child)
+
+
+if __name__ == '__main__':
+    sync(sys.argv[1:], os.environ)

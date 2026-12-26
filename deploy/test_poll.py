@@ -8,7 +8,6 @@ from unittest.mock import Mock, patch
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-import notify_r2
 import poll
 
 
@@ -68,21 +67,3 @@ class PollTests(unittest.TestCase):
         self.assertEqual(run.call_count, 1)
         self.assertEqual(run.call_args.args[0][-1], 'action=check')
         self.assertEqual(poll.check(projects, {}, slow=True, fetch=self.fail), (['external'], []))
-
-    @patch('notify_r2.subprocess.run')
-    def test_r2_dispatch(self, run):
-        nodes = [{'id': 'xdata', 'type': 's3', 'enabled': True, 'projects': ['data', 'toolbox', 'new-app']}]
-        env = {'DIST_DELEGATED_NODES': 'xdata', 'GH_TOKEN': 'test-only'}
-        notify_r2.notify(nodes, 'data', {})
-        notify_r2.notify(nodes, 'data', dict(env, GH_TOKEN=''))
-        notify_r2.notify(nodes, 'other', env)
-        notify_r2.notify([dict(nodes[0], enabled=False)], '', env)
-        run.assert_not_called()
-        notify_r2.notify(nodes, 'new-app', env)
-        run.assert_called_once_with(['gh', 'workflow', 'run', 'distributor-r2.yml',
-                                     '--repo', 'jesongit/planet-data', '--ref', 'main'],
-                                    env=env, timeout=30, check=True)
-        run.side_effect = subprocess.CalledProcessError(1, 'gh')
-        with patch('builtins.print') as log:
-            notify_r2.notify(nodes, '', env)
-            self.assertIn('::warning::', log.call_args.args[0])

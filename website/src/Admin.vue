@@ -58,8 +58,8 @@ const { index, nodes: publishedNodes, states, refresh, probe, testing, cancel, r
   catalog()
 const title = computed(() => tabs.find((t) => t[0] === tab.value)?.[1])
 const publishWorkflow = `https://github.com/${repository}/actions/workflows/publish.yml`
-const r2Workflow = "https://github.com/jesongit/planet-data/actions/workflows/distributor-r2.yml"
-const delegatedR2 = (node: Config) =>
+const r2Workflow = `https://github.com/${repository}/actions/workflows/distributor-r2.yml`
+const isR2Node = (node: Config) =>
   state.value?.repo === "jesongit/distributor" &&
   node.type === "s3" && node.id === "xdata" && node.target === "xdata"
 function entries(kind: string) {
@@ -499,7 +499,7 @@ onUnmounted(() => {
                       <td>
                         <button @click="edit(x)">编辑</button>
                         <button class="plain" v-if="!isProject && x.type==='agent' && x.enabled" @click="drawer=x">部署命令</button>
-                        <a v-if="!isProject && delegatedR2(x)" :href="r2Workflow" target="_blank" rel="noopener noreferrer">R2 任务 <ArrowUpRight /></a>
+                        <a v-if="!isProject && isR2Node(x)" :href="r2Workflow" target="_blank" rel="noopener noreferrer">R2 任务 <ArrowUpRight /></a>
                         <button
                           class="plain"
                           v-if="isProject"
@@ -601,8 +601,8 @@ onUnmounted(() => {
                 <p>
                   中心每 5 分钟检查一次 GitHub 正式版，任务可能排队。需要提前检查时请选择「检查并发布」。Agent 自主轮询。
                 </p>
-                <p v-if="nodes.some(delegatedR2)">
-                  配置跨仓库授权后，发布成功会通知 R2 同步。R2 也会每小时检查一次。如需手动执行，请在
+                <p v-if="nodes.some(isR2Node)">
+                  发布新清单后，R2 同步结果显示在发布任务的 r2 作业中。每小时另有一次定时检查。手动同步请在
                   <a :href="r2Workflow" target="_blank" rel="noopener noreferrer">R2 任务 <ArrowUpRight /></a>
                   中选择 main 分支并点击 Run workflow。
                 </p>
@@ -723,9 +723,9 @@ onUnmounted(() => {
             <Deployment v-if="deployed && !error" :key="drawer.id" :node="deployed" :repo="state!.repo" :local="state!.local" />
             <p v-else class="warn">等待签名目录发布此节点或刷新后再试。</p>
           </template>
-          <template v-else-if="delegatedR2(drawer)">
+          <template v-else-if="isR2Node(drawer)">
             <p v-if="allProjects(drawer)">R2 自动分发所有启用的项目，后续新增的项目也会加入。</p>
-            <p>上传任务在 planet-data 仓库使用已有的存储授权，同步范围由本节点设置决定。配置跨仓库授权后，发布成功会通知 r2.pid.im 同步。每小时也会自动检查。</p>
+            <p>本仓库使用独立的 xdata 环境向 r2.pid.im 上传。发布新清单后自动同步，每小时另有一次定时检查。</p>
             <a :href="r2Workflow" target="_blank" rel="noopener noreferrer">查看或运行 R2 任务 <ArrowUpRight /></a>
           </template>
           <pre>{{ serialize(drawer) }}</pre>

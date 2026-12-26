@@ -1,12 +1,12 @@
 # R2 下载节点
 
-[节点状态](https://r2.pid.im/status.json) · [同步任务](https://github.com/jesongit/planet-data/actions/workflows/distributor-r2.yml) · [管理后台](https://cdn.pid.im/admin/#nodes) · [接入指南](https://cdn.pid.im/docs/integration/)
+[节点状态](https://r2.pid.im/status.json) · [同步任务](https://github.com/jesongit/distributor/actions/workflows/distributor-r2.yml) · [管理后台](https://cdn.pid.im/admin/#nodes) · [接入指南](https://cdn.pid.im/docs/integration/)
 
 ## 自动覆盖全部项目
 
 [R2 节点配置](../../registry/nodes/xdata.yaml) 使用 `projects: ["*"]`。所有启用且未归档的项目都参与同步，包括今后新增的项目。每个项目按自己的版本保留策略分发签名清单中的全部文件。自建节点的同步范围独立配置。
 
-`planet-data` 提供任务运行环境和已有的 R2 存储凭据。跨仓库令牌只负责启动这个任务，项目列表来自 Distributor 的签名节点目录。新增普通 GitHub Release 项目无需在上游额外配置令牌。对于其他来源，须先确认上传环境的下载主机允许列表包含对应域名，当前固定版本只允许 GitHub 相关下载域名。
+本仓库的 `xdata` 环境提供 R2 对象读写授权。同步时读取 Distributor 的签名节点目录。新增普通 GitHub Release 项目无需在上游额外配置令牌。对于其他来源，须先确认上传环境的下载主机允许列表包含对应域名，当前只允许 GitHub 相关下载域名。
 
 ## 下载入口
 
@@ -19,12 +19,15 @@
 
 [旧版同步任务](https://github.com/jesongit/planet-data/actions/workflows/sync-r2.yml) 已停用。`xdata.pid.im` 的 `/planet-data.json`、`/releases/` 和 `/images/` 保留旧内容。不要将旧入口用作最新版本回退。
 
-[新节点任务](https://github.com/jesongit/planet-data/blob/main/.github/workflows/distributor-r2.yml) 每小时第 47 分钟计划执行一次。配置 [DIST_R2_TOKEN](../../docs/DEPLOY.md#自动分发) 后，Distributor 发布成功还会主动触发此任务。它在 `planet-data` 的 `xdata` 环境内签出固定提交的 Distributor，调用本目录的组合操作。程序从 [dist 分支](https://github.com/jesongit/distributor/tree/dist/api/v1) 读取签名数据，校验后镜像 `/api/v1/` 下的全局目录及最新清单，同步 `/projects/` 并发布 `/status.json`。定时检查会跳过已就绪的相同版本。需要立即执行时，在同步任务页面选择 **Run workflow**，使用 `main`，无需填写参数。
+[本仓库工作流](../../.github/workflows/distributor-r2.yml) 在发布新快照后由 `publish.yml` 直接调用，也在每小时第 47 分钟计划运行。两种入口及手动任务共享一把并发锁。每次取得锁后从 [dist 分支](https://github.com/jesongit/distributor/tree/dist/api/v1) 读取签名数据，校验后镜像 `/api/v1/` 下的目录及最新清单，同步 `/projects/` 并更新 `/status.json`。中心目标和本地就绪状态分别展示。
+
+自动发布和定时检查跳过已就绪的版本。后台明确请求同步、重新发布或在 R2 工作流选择 **Run workflow**（`main`，默认全量）时，重新核对现存文件的摘要并补齐缺件。仅需增量检查时取消全量选项。发布触发的运行记录在 [publish](https://github.com/jesongit/distributor/actions/workflows/publish.yml) 的 `r2 / upload`，独立任务记录在本页顶部的同步任务链接。
 
 两个域名共用公开桶 `planet-data`，按对象路径区分写入范围。两个域名均可能读取同一对象，域名不提供存储隔离。早期试用的 `/distributor/` 前缀已停止更新。新程序无需 Worker。
 
 ## 维护
 
-- 新节点任务继续使用原 `xdata` 环境中的 `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID` 和 `R2_SECRET_ACCESS_KEY`。凭据仅供工作流使用，无需放入网站或 Docker 命令。
-- Distributor 设置 `DIST_DELEGATED_NODES=xdata`，避免中心任务重复推送。其他 S3 节点继续使用 `DIST_TARGETS`。允许列表 `DIST_HOSTS` 包含 `r2.pid.im` 和 `cdn.pid.im`。
-- 发布公钥固定在 `action.yml`。升级同步程序或轮换公钥时，先测试，再更新新节点任务引用的完整提交 SHA。
+- `jesongit/distributor` 的 `xdata` 环境只允许 `main` 分支。账号变量为 `R2_ACCOUNT_ID`，环境密钥为 `R2_ACCESS_KEY_ID` 和 `R2_SECRET_ACCESS_KEY`。上传作业只需仓库内容读取权限，发布签名密钥和 R2 授权分开保管。
+- `publish.yml` 在通用 S3 推送步骤排除 `xdata`，由同仓库独立作业处理。其他 S3 节点继续使用 `DIST_TARGETS`。无需为该节点另配委托变量或跨仓库令牌。
+- 上传脚本固定桶名 `planet-data`，对象前缀为空。发布公钥固定在 `action.yml`。升级同步程序随本仓库 main 生效。轮换公钥时先验证兼容性。
+- 故障时可在本仓库回退工作流提交并手动复验。若必须恢复原仓库任务，先暂停本仓库自动与手动上传并确认无在途写入，再启用原仓库的 `distributor-r2.yml`。保留旧版 `sync-r2.yml` 的停用状态。

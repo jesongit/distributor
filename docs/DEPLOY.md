@@ -35,7 +35,7 @@ health 访问 /healthz，仅表示进程能应答。IPv6-only 改用 `health --h
 本仓库的公开目录由 GitHub Pages 托管。仓库设置 Pages 选择 GitHub Actions，变量 `PUBLIC_PAGES_ENABLED` 设为 `true`。本站绑定 `cdn.pid.im` 并开启强制 HTTPS，变量 `PUBLIC_BASE` 设为 `/`。使用 GitHub 默认项目地址时留空，构建会自动使用仓库名作为路径。签名元数据来自 dist 分支的 api/v1，GitHub Raw 作为第二入口。[管理后台](https://cdn.pid.im/admin/)由浏览器直接调用 GitHub API。只使用 GitHub Pages 时可跳过 Cloudflare 相关配置。
 
 - 控制台在加载管理界面和仓库数据前验证已有 GitHub 个人访问令牌、账号和目标仓库的写入权限。使用本机密码解锁已保存授权后仍会在线验证。仅在已通过验证的当前会话中保留配置缓存。GitHub Pages 不再打包后台配置快照，仓库和公开下载目录仍按原有可见性提供访问。
-- 保存配置和手动提交任务分别需要 Contents 和 Actions 读写权限。工作流中的 `DIST_R2_TOKEN` 用于通知 R2，网页不读取此值。也可在 GitHub 的 [Run workflow](https://github.com/jesongit/distributor/actions/workflows/publish.yml) 运行已提交的配置。
+- 保存配置和手动提交任务分别需要 Contents 和 Actions 读写权限。R2 作业使用本仓库独立环境，网页不接触存储凭据。也可在 GitHub 的 [Run workflow](https://github.com/jesongit/distributor/actions/workflows/publish.yml) 运行已提交的配置。
 - 仅在可信设备、可信站点输入令牌。Contents 可写仓库内其他文件，前端的路径限制只约束本应用。同一 GitHub Pages 域名下的其他站点共享浏览器存储。请使用短期令牌并审核同源站点和代码变更。不要向他人提供令牌，也不要把它写入 YAML、命令、仓库变量或 URL。
 - 勾选「在本机加密保存」时请设独立的长密码，至少 10 个字符。浏览器使用 PBKDF2-SHA256 和 AES-GCM 保存密文。刷新、锁定或闲置 15 分钟后需重新解锁。共用设备请取消勾选并在使用后锁定。「系统检查 → 忘记令牌」只删除本机记录。过期、遗忘密码或泄露时在 GitHub 撤销或更新令牌，再重新连接。
 - 「保存并发布」校验配置后以当前 main 为父提交，一次写入涉及的配置文件。若 main 已更新，请保留草稿并刷新核对。提交成功后仍需查看发布任务和签名目录。「变更记录」仅恢复未被后续改动的配置，以新提交记录恢复。对新增条目执行停用，涉及合并、移动或删除时请在 GitHub 处理。
@@ -64,6 +64,6 @@ DIST_TARGETS 是仅发布进程可见的 JSON，键为节点 target 别名，值
 
 1. [检查上游版本](https://github.com/jesongit/distributor/actions/workflows/poll.yml) 每 5 分钟计划检查一次已启用的 GitHub Release 项目。GitHub Actions 可能延迟执行。它先用 `DIST_PUBLIC_KEYS` 验证 dist 分支的项目目录，再比对正式版标签。指定 `source.tag` 的项目遵循固定标签。仅使用工作流自带的 `GITHUB_TOKEN`，权限为 Contents 读取和 Actions 写入。
 2. 没有变化时无需下载附件或构建。一个项目变化时仅提交该项目。多个项目同时变化时合并为一次全量检查。上游请求失败会标记该轮异常，其他项目仍能提交。HTTP 和外部清单来源保留每 3 小时检查一次的计划。若在同一标签下补充附件，可从[后台](https://cdn.pid.im/admin/#jobs)执行「检查并发布」。已发布文件的内容仍不可覆盖。
-3. [发布工作流](https://github.com/jesongit/distributor/actions/workflows/publish.yml) 验证上游、生成签名快照和节点同步包。官网自动更新，Agent 继续自主拉取。对于已委托给独立任务的 R2 节点，仅在产生发布或明确请求同步、重新发布后才尝试通知。
-4. 即时通知只需在 Distributor 配置一次。在 [GitHub 创建细粒度令牌](https://github.com/settings/personal-access-tokens/new?name=Distributor-R2&target_name=jesongit&actions=write)，仓库只选 `jesongit/planet-data`，Actions 选 Read and write。将其保存为 [Distributor Actions Secret](https://github.com/jesongit/distributor/settings/secrets/actions/new) `DIST_R2_TOKEN`。不要把令牌填入公开配置、Docker 参数或上游仓库。适用权限见 [GitHub workflow dispatch](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event)。
-5. 未授权或授权过期时，发布日志会提示警告，[R2 独立任务](https://github.com/jesongit/planet-data/actions/workflows/distributor-r2.yml) 仍按每小时第 47 分钟的计划检查。通知成功只代表任务已提交，实际就绪版本以 [R2 状态](https://r2.pid.im/status.json) 为准。旧版 `sync-r2.yml` 已停用，保留 `xdata` 环境供新节点任务使用。
+3. [发布工作流](https://github.com/jesongit/distributor/actions/workflows/publish.yml) 生成签名快照和节点同步包。有新快照或显式请求同步、重新发布时，发布成功后直接调用本仓库的 [R2 工作流](https://github.com/jesongit/distributor/actions/workflows/distributor-r2.yml)。在发布记录的 `r2 / upload` 查看结果。Pages 更新和 Agent 拉取互相独立。
+4. 在 Distributor 的 [xdata 环境](https://github.com/jesongit/distributor/settings/environments) 仅允许 main 分支部署。配置变量 `R2_ACCOUNT_ID` 和环境密钥 `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`，对象读写授权限定到现有桶 `planet-data`。发布签名私钥留在 publisher 环境。R2 无需上游仓库授权。详见[节点部署说明](../deploy/xdata/README.md)。
+5. 每小时第 47 分钟另有一次增量检查，可能因 Actions 排队而推迟。可在 R2 工作流选择 main 并手动执行，默认校验全部文件。失败时检查任务日志和[节点就绪状态](https://r2.pid.im/status.json)，再重试。不要同时启用旧仓库的上传任务。

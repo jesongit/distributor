@@ -1,6 +1,9 @@
 name: 同步 Distributor 到 r2.pid.im
-description: 在授权仓库的保护环境内执行已固定版本的发布程序
+description: 在 Distributor 的 xdata 环境执行当前提交的发布程序
 inputs:
+  full:
+    description: 重新校验已就绪版本
+    default: 'false'
   account:
     description: R2 账号
     required: true
@@ -17,7 +20,7 @@ runs:
       with:
         go-version-file: go.mod
         cache: false
-    - name: 读取公开签名目录并构建固定版本
+    - name: 读取公开签名目录并构建当前提交
       shell: bash
       run: |
         git clone --depth=1 --single-branch --branch dist https://github.com/jesongit/distributor.git out/snapshot
@@ -25,6 +28,7 @@ runs:
     - name: 校验分发签名并推送 r2.pid.im 节点
       shell: bash
       env:
+        FULL: ${{ inputs.full }}
         DIST_PUBLIC_KEYS: 1F/dBB/QXKyfeOp6SrMnNMTTJ6qXBg2L6SdBTkp8OmQ=
         DIST_HOSTS: api.github.com,github.com,release-assets.githubusercontent.com,objects.githubusercontent.com,raw.githubusercontent.com
         R2_ACCOUNT_ID: ${{ inputs.account }}
@@ -32,5 +36,5 @@ runs:
         R2_SECRET_ACCESS_KEY: ${{ inputs.secret }}
       run: |
         args=()
-        if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then args+=(--if-changed); fi
+        if [[ "$FULL" != true ]]; then args+=(--if-changed); fi
         python3 deploy/xdata/push.py "${args[@]}"
