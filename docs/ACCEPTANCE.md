@@ -141,3 +141,9 @@ Docker Hub 和 GHCR 的 repo 镜像索引为 `sha256:0c19e81930f875136447af20baa
 [上游最后一次上传](https://github.com/jesongit/planet-data/actions/runs/51912106610) 完成后，才启动 [Distributor 首次全量同步](https://github.com/jesongit/distributor/actions/runs/51915382905)。两项环境密钥使用目标环境公钥加密迁移。临时工作流和加密产物已移除，planet-data 文件树与迁移前一致。
 
 原桶和空前缀未变。全量核对 data-9 的 18,181 个文件、工具箱 v1.1.9 的 2 个文件。节点状态两项同步时间更新为 07:28:01 和 07:28:04 UTC，版本和清单摘要均未变化。
+
+首次[发布联调](https://github.com/jesongit/distributor/actions/runs/51915658034)中复用工作流未取得环境密钥，写入前退出。改为发布作业直接使用 `xdata` 环境，保留共用组合操作及串行锁。[发布内全量同步](https://github.com/jesongit/distributor/actions/runs/51916097255)、[独立增量同步](https://github.com/jesongit/distributor/actions/runs/51916102399)、[仓库检查](https://github.com/jesongit/distributor/actions/runs/51916095077) 均成功。全量核对 18,183 个文件并更新两项同步时间，增量任务确认均为当前版本。定时触发尚未单独观察。
+
+运行 `node deploy/xdata/verify.mjs` 确认官网与 R2 签名目录修订 9 一致，两个项目的最新清单、节点状态和版本入口相符。资料包、三档图片、三份 JSON 和工具箱的 SHA-256、HEAD、CORS、Range 均通过。确认线上后台入口指向本仓库。验证通过后停用 planet-data 的 `distributor-r2.yml`，旧版 `sync-r2.yml` 保持停用。移除了 Distributor 的旧通知密钥和委托变量。保留原仓库环境授权供必要时回滚。
+
+迁移未改变版本保留策略。切换前，planet-data 的在途任务在 data-9 就绪后依照原有仅保留最新版本的配置清理了 data-8。当前版本的下载路径、桶和域名均未变。
