@@ -92,7 +92,7 @@ Docker Hub 和 GHCR 的 repo 镜像索引为 `sha256:0c19e81930f875136447af20baa
 ## 自动分发
 
 - `python -m unittest discover -b -s deploy` 覆盖签名无效、未变化、禁用、固定版本、草稿、预发布版、单个上游故障、多个版本合并触发。已通过本地测试。
-- 在线验收时运行「检查上游版本」，核对未变化时跳过构建。新版本需在「发布任务」确认成功，再核对官网目录及节点状态。在 Distributor 的发布记录中核对 `r2 / upload`，再运行 `node deploy/xdata/verify.mjs` 对照签名目录、就绪版本及下载样本。
+- 在线验收时运行「检查上游版本」，核对未变化时跳过构建。新版本需在「发布任务」确认成功，再核对官网目录及节点状态。在 Distributor 的发布记录中核对 `r2`，再运行 `node deploy/xdata/verify.mjs` 对照签名目录、就绪版本及下载样本。
 
 ## 全部项目绑定
 

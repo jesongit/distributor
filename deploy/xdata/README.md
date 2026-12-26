@@ -19,9 +19,9 @@
 
 [旧版同步任务](https://github.com/jesongit/planet-data/actions/workflows/sync-r2.yml) 已停用。`xdata.pid.im` 的 `/planet-data.json`、`/releases/` 和 `/images/` 保留旧内容。不要将旧入口用作最新版本回退。
 
-[本仓库工作流](../../.github/workflows/distributor-r2.yml) 在发布新快照后由 `publish.yml` 直接调用，也在每小时第 47 分钟计划运行。两种入口及手动任务共享一把并发锁。每次取得锁后从 [dist 分支](https://github.com/jesongit/distributor/tree/dist/api/v1) 读取签名数据，校验后镜像 `/api/v1/` 下的目录及最新清单，同步 `/projects/` 并更新 `/status.json`。中心目标和本地就绪状态分别展示。
+[发布任务](../../.github/workflows/publish.yml) 在发布新快照后运行独立的 `r2` 作业。[本仓库 R2 工作流](../../.github/workflows/distributor-r2.yml) 在每小时第 47 分钟计划运行。两种入口及手动任务共享一把并发锁。每次取得锁后从 [dist 分支](https://github.com/jesongit/distributor/tree/dist/api/v1) 读取签名数据，校验后镜像 `/api/v1/` 下的目录及最新清单，同步 `/projects/` 并更新 `/status.json`。中心目标和本地就绪状态分别展示。
 
-自动发布和定时检查跳过已就绪的版本。后台明确请求同步、重新发布或在 R2 工作流选择 **Run workflow**（`main`，默认全量）时，重新核对现存文件的摘要并补齐缺件。仅需增量检查时取消全量选项。发布触发的运行记录在 [publish](https://github.com/jesongit/distributor/actions/workflows/publish.yml) 的 `r2 / upload`，独立任务记录在本页顶部的同步任务链接。
+自动发布和定时检查跳过已就绪的版本。后台明确请求同步、重新发布或在 R2 工作流选择 **Run workflow**（`main`，默认全量）时，重新核对现存文件的摘要并补齐缺件。仅需增量检查时取消全量选项。发布触发的运行记录在 [publish](https://github.com/jesongit/distributor/actions/workflows/publish.yml) 的 `r2`，独立任务记录在本页顶部的同步任务链接。
 
 两个域名共用公开桶 `planet-data`，按对象路径区分写入范围。两个域名均可能读取同一对象，域名不提供存储隔离。早期试用的 `/distributor/` 前缀已停止更新。新程序无需 Worker。
 

@@ -64,6 +64,6 @@ DIST_TARGETS 是仅发布进程可见的 JSON，键为节点 target 别名，值
 
 1. [检查上游版本](https://github.com/jesongit/distributor/actions/workflows/poll.yml) 每 5 分钟计划检查一次已启用的 GitHub Release 项目。GitHub Actions 可能延迟执行。它先用 `DIST_PUBLIC_KEYS` 验证 dist 分支的项目目录，再比对正式版标签。指定 `source.tag` 的项目遵循固定标签。仅使用工作流自带的 `GITHUB_TOKEN`，权限为 Contents 读取和 Actions 写入。
 2. 没有变化时无需下载附件或构建。一个项目变化时仅提交该项目。多个项目同时变化时合并为一次全量检查。上游请求失败会标记该轮异常，其他项目仍能提交。HTTP 和外部清单来源保留每 3 小时检查一次的计划。若在同一标签下补充附件，可从[后台](https://cdn.pid.im/admin/#jobs)执行「检查并发布」。已发布文件的内容仍不可覆盖。
-3. [发布工作流](https://github.com/jesongit/distributor/actions/workflows/publish.yml) 生成签名快照和节点同步包。有新快照或显式请求同步、重新发布时，发布成功后直接调用本仓库的 [R2 工作流](https://github.com/jesongit/distributor/actions/workflows/distributor-r2.yml)。在发布记录的 `r2 / upload` 查看结果。Pages 更新和 Agent 拉取互相独立。
+3. [发布工作流](https://github.com/jesongit/distributor/actions/workflows/publish.yml) 生成签名快照和节点同步包。有新快照或显式请求同步、重新发布时，发布成功后由独立的 `r2` 作业执行上传。它与[手动及定时任务](https://github.com/jesongit/distributor/actions/workflows/distributor-r2.yml) 共用上传代码及并发锁。在发布记录的 `r2` 查看结果。Pages 更新和 Agent 拉取互相独立。
 4. 在 Distributor 的 [xdata 环境](https://github.com/jesongit/distributor/settings/environments) 仅允许 main 分支部署。配置变量 `R2_ACCOUNT_ID` 和环境密钥 `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`，对象读写授权限定到现有桶 `planet-data`。发布签名私钥留在 publisher 环境。R2 无需上游仓库授权。详见[节点部署说明](../deploy/xdata/README.md)。
 5. 每小时第 47 分钟另有一次增量检查，可能因 Actions 排队而推迟。可在 R2 工作流选择 main 并手动执行，默认校验全部文件。失败时检查任务日志和[节点就绪状态](https://r2.pid.im/status.json)，再重试。不要同时启用旧仓库的上传任务。
