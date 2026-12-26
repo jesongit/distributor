@@ -25,9 +25,20 @@
 
 两个域名共用公开桶 `planet-data`，按对象路径区分写入范围。两个域名均可能读取同一对象，域名不提供存储隔离。早期试用的 `/distributor/` 前缀已停止更新。新程序无需 Worker。
 
+## 星笺网站通知
+
+在 R2 上传成功后，发布、手动同步与每小时检查都会复查星笺网站的资料进度。即使本次无需写入 R2，也会复查。只处理签名目录中已启用且绑定到 xdata 的 data 项目。
+
+1. 先确认网站 main 已部署接收逻辑，并已批准自动发布。在 [planet_wiki 仓库变量](https://github.com/jesongit/planet_wiki/settings/variables/actions) 设置 `PLANET_AUTO_SYNC=1`。
+2. 在 Distributor 受保护的 `xdata` 环境配置独立密钥 `PLANET_WIKI_DISPATCH_TOKEN`。使用仅授权 `jesongit/planet_wiki` 的细粒度令牌，按 [GitHub 接口要求](https://docs.github.com/en/rest/repos/repos#create-a-repository-dispatch-event) 给予 Contents 读写权限。令牌仅注入通知步骤。缺少令牌时会发出警告并跳过通知，R2 上传仍可执行。
+3. 用独立 R2 工作流在 main 手动执行一次增量检查。通知步骤复验本次签名目录和 [R2 节点状态](https://r2.pid.im/status.json)，逐项核对项目、版本、修订、摘要、路径。只有[网站清单](https://xbgd.pid.im/data/manifest.json)中的 `releaseSequence` 小于 `data-N` 的 N 时才向 `jesongit/planet_wiki` 发送 `planet-data-ready` 事件。`client_payload` 仅含签名引用的 `version`、`revision` 和 `sha256`。
+4. HTTP 204 表示 GitHub 接收了事件。请继续检查[网站工作流](https://github.com/jesongit/planet_wiki/actions/workflows/site-data.yml)和线上清单。网站尚未切版时，下次成功同步 R2 后会补发。状态不明、版本不匹配或请求失败会标记通知步骤失败，不回滚已经上传的对象。网站版本相同或更高时跳过通知，单独更新同一 data-N 的分发修订不会重发网站资料。
+
+如需停止自动通知，移除上述通知密钥，同时关闭网站的自动同步开关。先核对两边是否存在排队或运行中的任务。
+
 ## 维护
 
 - `jesongit/distributor` 的 `xdata` 环境只允许 `main` 分支。账号变量为 `R2_ACCOUNT_ID`，环境密钥为 `R2_ACCESS_KEY_ID` 和 `R2_SECRET_ACCESS_KEY`。上传作业只需仓库内容读取权限，发布签名密钥和 R2 授权分开保管。
-- `publish.yml` 在通用 S3 推送步骤排除 `xdata`，由同仓库独立作业处理。其他 S3 节点继续使用 `DIST_TARGETS`。无需为该节点另配委托变量或跨仓库令牌。
-- 上传脚本固定桶名 `planet-data`，对象前缀为空。发布公钥固定在 `action.yml`。升级同步程序随本仓库 main 生效。轮换公钥时先验证兼容性。
+- `publish.yml` 在通用 S3 推送步骤排除 `xdata`，由同仓库独立作业处理。其他 S3 节点继续使用 `DIST_TARGETS`。R2 上传本身无需另配委托变量或跨仓库令牌。
+- 上传脚本固定桶名 `planet-data`，对象前缀为空。发布公钥固定在 `push.py`。升级同步程序随本仓库 main 生效。轮换公钥时先验证兼容性。
 - 故障时可在本仓库回退工作流提交并手动复验。若必须恢复原仓库任务，先暂停本仓库自动与手动上传并确认无在途写入，再启用原仓库的 `distributor-r2.yml`。保留旧版 `sync-r2.yml` 的停用状态。

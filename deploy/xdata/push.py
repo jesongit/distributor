@@ -9,9 +9,15 @@ import sys
 
 ROOT = 'out/snapshot/api/v1'
 BIN = 'out/distributor'
+PUBLIC_KEYS = '1F/dBB/QXKyfeOp6SrMnNMTTJ6qXBg2L6SdBTkp8OmQ='
 
 
-def enabled(envelope):
+def verify():
+    return subprocess.run([BIN, 'verify-dist', '--out', ROOT], check=True, stdout=subprocess.PIPE,
+                          env={'DIST_PUBLIC_KEYS': PUBLIC_KEYS}).stdout
+
+
+def enabled(envelope, project=None):
     nodes = json.loads(base64.b64decode(envelope['payload'], validate=True))['nodes']
     matches = [node for node in nodes if node['id'] == 'xdata']
     if not matches:
@@ -21,7 +27,7 @@ def enabled(envelope):
         return False
     if node['type'] != 's3' or node['target'] != 'xdata' or node['endpoints'].get('dual') != 'https://r2.pid.im':
         raise ValueError('xdata 与固定存储目标不一致')
-    return True
+    return project is None or project in node['projects']
 
 
 def target(env):
@@ -45,12 +51,11 @@ def sync(options, env):
     elif options:
         raise ValueError('不支持的参数')
     # Verify even when the node is absent. A damaged snapshot must never count as a skip.
-    subprocess.run([BIN, 'verify-dist', '--out', ROOT], check=True, stdout=subprocess.DEVNULL,
-                   env={'DIST_PUBLIC_KEYS': env['DIST_PUBLIC_KEYS']})
+    verify()
     if not enabled(json.loads(Path(ROOT, 'nodes.json').read_bytes())):
         print('签名目录未启用 xdata，跳过上传')
         return
-    child = {k: env[k] for k in ('DIST_PUBLIC_KEYS', 'DIST_HOSTS')}
+    child = {'DIST_PUBLIC_KEYS': PUBLIC_KEYS, 'DIST_HOSTS': env['DIST_HOSTS']}
     child['DIST_TARGETS'] = json.dumps(target(env))
     os.execve(BIN, args, child)
 

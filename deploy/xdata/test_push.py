@@ -30,7 +30,7 @@ class TestTarget(unittest.TestCase):
     @patch('push.Path.read_bytes')
     @patch('push.subprocess.run')
     def test_signed_upload(self, verify, read, execute):
-        env = dict(DIST_PUBLIC_KEYS='test', DIST_HOSTS='example.com', R2_ACCOUNT_ID='0' * 32,
+        env = dict(DIST_HOSTS='example.com', R2_ACCOUNT_ID='0' * 32,
                    R2_ACCESS_KEY_ID='test-access', R2_SECRET_ACCESS_KEY='test-secret')
         verify.side_effect = subprocess.CalledProcessError(1, 'verify-dist')
         with self.assertRaises(subprocess.CalledProcessError):
@@ -43,7 +43,7 @@ class TestTarget(unittest.TestCase):
         read.return_value = json.dumps(envelope(self.node)).encode()
         for options in ([], ['--if-changed']):
             push.sync(options, env)
-            self.assertEqual(verify.call_args.kwargs['env'], {'DIST_PUBLIC_KEYS': 'test'})
+            self.assertEqual(verify.call_args.kwargs['env'], {'DIST_PUBLIC_KEYS': push.PUBLIC_KEYS})
             _, args, child = execute.call_args.args
             self.assertEqual(args, [push.BIN, 'push', '--node', 'xdata', '--out', push.ROOT] + options)
             self.assertEqual(set(child), {'DIST_PUBLIC_KEYS', 'DIST_HOSTS', 'DIST_TARGETS'})

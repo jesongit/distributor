@@ -29,3 +29,4 @@ jobs:
           account: ${{ vars.R2_ACCOUNT_ID }}
           access: ${{ secrets.R2_ACCESS_KEY_ID }}
           secret: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          wiki_token: ${{ secrets.PLANET_WIKI_DISPATCH_TOKEN }}

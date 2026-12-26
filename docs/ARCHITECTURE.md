@@ -28,6 +28,7 @@ flowchart TD
     D --> I[R2 推送]
     H --> J[节点本地验收]
     I --> K[存储目标回读验收]
+    K --> L[R2 资料就绪且星笺网站落后时通知网站]
 ```
 
 同一版本到达各个节点的时间可以不同。分发矩阵显示目标版本、节点实有版本和最后观测时间。例如目标已是 data-9，家庭节点仍在 data-8，节点继续服务 data-8，官网标记落后并等待 data-9 就绪。浏览器连不上节点时，只能说明这次探测未成功。
@@ -43,7 +44,7 @@ flowchart TD
 
 - [planet-toolbox](https://github.com/jesongit/planet-toolbox) 的 update.json 为 payload 和 signature。适配器验证原始 payload，校对签名 URL 与标签，保留原信封和完整 toolbox.exe。当前客户端仍需自行增加镜像入口。没有生成 EXE 差分。
 - [planet-data 版本规范](https://github.com/jesongit/planet-data/blob/main/VERSIONING.md) 中的 sequence 与 data-N 对应。对照本机同名只读仓库的 1.2.0 发布脚本，按签名引用读取 history 和 packages，验证历史序号、真实 tag、name、size、sha256。data.zip 是必需离线包；tiers 选择分片，extract_images 用 assets/images.json 核对原图 ID 到分片成员的映射和转码摘要。manifest 文件 group 标注 metadata、offline、online-standard 等，original 仅按需保留 ZIP。分组收录范围固定，同一业务版本若要增加文件应采用新的项目 ID 或上游新版本。单元测试中的 data-8 为合成的四附件发布，复用 data-3。真实发行版另见 [验收记录](ACCEPTANCE.md)。
-- [planet_wiki](https://github.com/jesongit/planet_wiki) 仍由业务端产出转换结果。examples/projects/wiki.yaml 假设授权 ZIP 根含 manifest.json、v/{hash}/...，映射到节点 /projects/wiki/{版本}/data/ 下。主站反代可将 /data/ 映射到该固定前缀，升级时需保留仍引用的旧 hash。当前无转换产物，未接入。原始 data.zip 不可替代站点数据。
+- [planet_wiki](https://github.com/jesongit/planet_wiki) 仍由业务端产出转换结果。examples/projects/wiki.yaml 假设授权 ZIP 根含 manifest.json、v/{hash}/...，映射到节点 /projects/wiki/{版本}/data/ 下。主站反代可将 /data/ 映射到该固定前缀，升级时需保留仍引用的旧 hash。目前未启用此 ZIP 方案。R2 同步后可按[接入说明](../deploy/xdata/README.md)发送资料就绪通知，由网站自行验签、转换和发布。通知只携带签名资料引用的版本、修订和摘要。原始 data.zip 不可替代站点数据。
 - examples 默认全部禁用。全零公钥、摘要和 example.com 仅用于结构说明。真实启用前通过独立渠道确认签名公钥、授权、版本和域名。上游仅作只读核对，未写入任何外部仓库。
 
 ## 容量边界
