@@ -153,3 +153,5 @@ Docker Hub 和 GHCR 的 repo 镜像索引为 `sha256:0c19e81930f875136447af20baa
 - `python -B -m unittest discover -b -s deploy/xdata` 的 13 项测试与 `python -B -m unittest discover -b -s deploy` 的 4 项测试通过。覆盖通知未配置、验签失败、解绑、无版本、就绪状态不符、网站已追平或领先、请求超时、补发、非 204 回执、重定向和日志脱敏。actionlint 1.7.12 检查发布与独立 R2 工作流通过。
 - 本地构建 Go 程序，对 [dist 快照](https://github.com/jesongit/distributor/tree/58f03596b5394819f1abdac40336d9951bc531b2/api/v1) 的 17 份元数据运行 `verify-dist`。通过公开 GET 读取 xdata 状态为 data-9 r3，网站 `releaseSequence` 为 8。实际执行通知判断，在本地捕获请求体并模拟 GitHub 204，无外部写入。
 - 未配置线上密钥或触发任何真实通知。首次上线应按[接入说明](../deploy/xdata/README.md)核对两边运行记录及网站清单，并确认下次定时检查跳过已发布版本。
+
+同版通知验证补测通过。R2 的 16 项和上游检查的 4 项 Python 测试通过，覆盖同版只发送一次、不同版拒绝、缺令牌和无目标时失败。两个工作流通过 actionlint 1.7.12。真实同版派发与网站去重仍需联调。

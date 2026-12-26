@@ -8,6 +8,10 @@ on:
         description: 重新校验已就绪版本的全部文件
         type: boolean
         default: true
+      verify_notification:
+        description: 仅当网站与 R2 资料序号相同时发送一次真实通知，验证跨仓库授权
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -26,7 +30,8 @@ jobs:
       - uses: ./deploy/xdata
         with:
           full: ${{ inputs.full || false }}
+          verify_notification: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_notification }}
           account: ${{ vars.R2_ACCOUNT_ID }}
           access: ${{ secrets.R2_ACCESS_KEY_ID }}
           secret: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          wiki_token: ${{ secrets.PLANET_WIKI_DISPATCH_TOKEN }}
+          wiki_token: ${{ secrets.PLANET_WIKI_DISPATCH_TOKEN || secrets.DISTRIBUTOR_TOKEN }}

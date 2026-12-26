@@ -30,11 +30,13 @@
 在 R2 上传成功后，发布、手动同步与每小时检查都会复查星笺网站的资料进度。即使本次无需写入 R2，也会复查。只处理签名目录中已启用且绑定到 xdata 的 data 项目。
 
 1. 先确认网站 main 已部署接收逻辑，并已批准自动发布。在 [planet_wiki 仓库变量](https://github.com/jesongit/planet_wiki/settings/variables/actions) 设置 `PLANET_AUTO_SYNC=1`。
-2. 在 Distributor 受保护的 `xdata` 环境配置独立密钥 `PLANET_WIKI_DISPATCH_TOKEN`。使用仅授权 `jesongit/planet_wiki` 的细粒度令牌，按 [GitHub 接口要求](https://docs.github.com/en/rest/repos/repos#create-a-repository-dispatch-event) 给予 Contents 读写权限。令牌仅注入通知步骤。缺少令牌时会发出警告并跳过通知，R2 上传仍可执行。
-3. 用独立 R2 工作流在 main 手动执行一次增量检查。通知步骤复验本次签名目录和 [R2 节点状态](https://r2.pid.im/status.json)，逐项核对项目、版本、修订、摘要、路径。只有[网站清单](https://xbgd.pid.im/data/manifest.json)中的 `releaseSequence` 小于 `data-N` 的 N 时才向 `jesongit/planet_wiki` 发送 `planet-data-ready` 事件。`client_payload` 仅含签名引用的 `version`、`revision` 和 `sha256`。
-4. HTTP 204 表示 GitHub 接收了事件。请继续检查[网站工作流](https://github.com/jesongit/planet_wiki/actions/workflows/site-data.yml)和线上清单。网站尚未切版时，下次成功同步 R2 后会补发。状态不明、版本不匹配或请求失败会标记通知步骤失败，不回滚已经上传的对象。网站版本相同或更高时跳过通知，单独更新同一 data-N 的分发修订不会重发网站资料。
+2. 在 Distributor 受保护的 `xdata` 环境优先使用专用密钥 `PLANET_WIKI_DISPATCH_TOKEN`，未配置时使用 `DISTRIBUTOR_TOKEN`。使用仅授权 `jesongit/planet_wiki` 的细粒度令牌，按 [GitHub 接口要求](https://docs.github.com/en/rest/repos/repos#create-a-repository-dispatch-event) 给予 Contents 读写权限。令牌仅注入通知步骤。缺少令牌时会发出警告并跳过通知，R2 上传仍可执行。
+3. 用独立 R2 工作流在 main 手动执行一次增量检查。通知步骤复验本次签名目录和 [R2 节点状态](https://r2.pid.im/status.json)，逐项核对项目、版本、修订、摘要、路径。常规同步只有[网站清单](https://xbgd.pid.im/data/manifest.json)中的 `releaseSequence` 小于 `data-N` 的 N 时才向 `jesongit/planet_wiki` 发送 `planet-data-ready` 事件。`client_payload` 仅含签名引用的 `version`、`revision` 和 `sha256`。
+4. HTTP 204 表示 GitHub 接收了事件。请继续检查[网站工作流](https://github.com/jesongit/planet_wiki/actions/workflows/site-data.yml)和线上清单。网站尚未切版时，下次成功同步 R2 后会补发。状态不明、版本不匹配或请求失败会标记通知步骤失败，不回滚已经上传的对象。常规同步在网站版本相同或更高时跳过通知，单独更新同一 data-N 的分发修订不会重发网站资料。
 
-如需停止自动通知，移除上述通知密钥，同时关闭网站的自动同步开关。先核对两边是否存在排队或运行中的任务。
+仅需验证跨仓库授权时，在独立 R2 工作流的 main 手动运行界面取消 `full`，勾选 `verify_notification`。该选项默认关闭。它在 R2 增量检查后仅向同一发布序号发送一次真实通知，网站应记录去重并跳过 KV 写入。缺少通知授权、目标未就绪或版本不同都会使验证失败。请同时核对网站端工作流的接收记录。
+
+如需停止自动通知，确保两个通知密钥均不可用，同时关闭网站的自动同步开关。先核对两边是否存在排队或运行中的任务。
 
 ## 维护
 

@@ -70,6 +70,30 @@ class TestNotification(unittest.TestCase):
             wiki.notify('test', send)
             self.assertEqual(send.call_count, 2)
 
+    def test_manual_verification_dispatches_only_same_version(self):
+        send = Mock(side_effect=[READY, dict(releaseSequence=9), None])
+        wiki.notify('test', send, verify_notification=True)
+        send.assert_called_with('api.github.com', '/repos/jesongit/planet_wiki/dispatches', 'test', EVENT)
+        self.assertEqual(send.call_count, 3)
+        for current in [8, 10]:
+            send = Mock(side_effect=[READY, dict(releaseSequence=current)])
+            with self.assertRaises(wiki.NotificationError):
+                wiki.notify('test', send, verify_notification=True)
+            self.assertEqual(send.call_count, 2)
+
+    def test_verification_requires_token_and_active_target(self):
+        with self.assertRaises(wiki.NotificationError):
+            wiki.notify('', self.send, verify_notification=True)
+        self.verify.return_value = index(None)
+        with self.assertRaises(wiki.NotificationError):
+            wiki.notify('test', self.send, verify_notification=True)
+        self.send.assert_not_called()
+
+    @patch.dict('os.environ', {'VERIFY_NOTIFICATION': 'true'}, clear=True)
+    def test_manual_verification_exits_with_error_without_authorization(self):
+        self.assertEqual(wiki.main(), 1)
+        self.verify.assert_not_called()
+
     def test_invalid_site_state(self):
         for current in ['8', True, 0, -1, None]:
             send = Mock(side_effect=[READY, dict(releaseSequence=current)])

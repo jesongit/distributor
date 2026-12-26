@@ -13,6 +13,9 @@ inputs:
   secret:
     description: 桶访问密钥
     required: true
+  verify_notification:
+    description: 核对同版并发送一次真实通知
+    default: 'false'
   wiki_token:
     description: 可选，仅供通知星笺网站使用
     required: false
@@ -44,4 +47,5 @@ runs:
       shell: bash
       env:
         PLANET_WIKI_DISPATCH_TOKEN: ${{ inputs.wiki_token }}
+        VERIFY_NOTIFICATION: ${{ inputs.verify_notification }}
       run: python3 deploy/xdata/notify_wiki.py

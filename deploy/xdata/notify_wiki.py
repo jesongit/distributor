@@ -53,12 +53,17 @@ def target():
     return ref
 
 
-def notify(token, send=request):
+def notify(token, send=request, *, verify_notification=False):
     if not token:
-        print('::warning::未配置 PLANET_WIKI_DISPATCH_TOKEN，跳过星笺网站通知')
+        message = '未配置 PLANET_WIKI_DISPATCH_TOKEN 或 DISTRIBUTOR_TOKEN'
+        if verify_notification:
+            raise NotificationError(message)
+        print(f'::warning::{message}，跳过星笺网站通知')
         return
     ref = target()
     if not ref:
+        if verify_notification:
+            raise NotificationError('xdata 未绑定已发布资料，无法验证通知')
         print('没有绑定到 xdata 的已发布资料，跳过通知')
         return
     status = send('r2.pid.im', '/status.json')
@@ -69,7 +74,12 @@ def notify(token, send=request):
     current = send('xbgd.pid.im', '/data/manifest.json')['releaseSequence']
     if type(current) is not int or not 0 < current < 2**53:
         raise NotificationError('网站资料序号无效，未通知网站')
-    if current >= int(ref['version'][5:]):
+    sequence = int(ref['version'][5:])
+    if verify_notification:
+        if current != sequence:
+            raise NotificationError(f'网站 data-{current} 与 R2 data-{sequence} 不同，取消同版通知验证')
+        print(f'手动验证跨仓库授权，发送 data-{current} 同版通知')
+    elif current >= sequence:
         print(f'网站已发布 data-{current}，无需通知')
         return
     payload = {key: ref[key] for key in ('version', 'revision', 'sha256')}
@@ -80,7 +90,8 @@ def notify(token, send=request):
 
 def main():
     try:
-        notify(os.environ.get('PLANET_WIKI_DISPATCH_TOKEN'))
+        notify(os.environ.get('PLANET_WIKI_DISPATCH_TOKEN'),
+               verify_notification=os.environ.get('VERIFY_NOTIFICATION') == 'true')
     except NotificationError as error:
         print(f'::error::{error}，下次 R2 同步时复查')
         return 1
