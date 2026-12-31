@@ -3,6 +3,7 @@ import { chromium } from "playwright-core"
 import assert from "node:assert/strict"
 import { resolve, join } from "node:path"
 import { randomBytes } from "node:crypto"
+import { readFile } from "node:fs/promises"
 const dir = resolve(process.argv[2] || "dist")
 const repo = process.env.PUBLIC_REPO || "jesongit/distributor"
 const prefix = "/" + repo.split("/")[1] + "/"
@@ -62,26 +63,45 @@ const latest = {
   path: "projects/demo/v2/r2.json",
 }
 const asset = "https://github.com/demo/example/releases/download/v2/data.zip"
+const object = { path: "bin/星图 资料.tar.gz", sha256: "b".repeat(64), size: 4, group: "default" }
+const objectURL = "https://mirror.invalid/v2/objects/demo/sha256/bb/" + object.sha256
+let useV2 = false, truncated = false
 await page.route("**/*", async (route) => {
   const req = route.request(),
     url = new URL(req.url()),
     path = url.pathname
   const json = (json: unknown, status = 200) =>
     route.fulfill({ json, status, headers: { "access-control-allow-origin": site } })
+  if (req.url() === objectURL)
+    return route.fulfill({
+      body: truncated ? "bad" : "demo",
+      contentType: "application/octet-stream",
+      headers: { "access-control-allow-origin": site },
+    })
+  if (useV2 && path === "/v2/ready/demo.json")
+    return json({ ...latest, protocol: 2, node: "test-server", groups: [object.group] })
   if (["https://mirror.invalid", "https://v4.invalid", "https://v6.invalid"].includes(url.origin))
     return json({
       id: "test-server",
       projects: { demo: behind ? { ...latest, revision: 1 } : latest },
     })
   if (url.origin === site && path.startsWith(prefix)) {
-    if (path === prefix + "api/v2/catalog.json") return json({}, 404)
+    if (path === prefix + "api/v2/catalog.json") {
+      if (!useV2) return json({}, 404)
+      const catalog = {
+        protocol: 2, kind: "catalog",
+        projects: [{ id: "demo", name: "Demo", latest }],
+        nodes: [{ id: "test-server", projects: ["demo"] }],
+      }
+      return json({ payload: Buffer.from(JSON.stringify(catalog)).toString("base64") })
+    }
     if (path === prefix) return route.fulfill({ path: join(dir, "index.html") })
     if (path === prefix + "downloads.json")
       return json({
         demo: {
           sha256: latest.sha256,
           count: 2,
-          main: { path: "data.zip", sources: [asset], size: 4 },
+          main: useV2 ? object : { path: "data.zip", sources: [asset], size: 4 },
           original: { path: "data.zip", sources: [asset], size: 4 },
         },
       })
@@ -410,6 +430,26 @@ try {
   await click("选择镜像")
   assert.equal(await download.getAttribute("href"), asset)
   assert.equal(await page.getByRole("radio", { name: /Mirror/ }).isDisabled(), true)
+  await click("关闭")
+  useV2 = true
+  await page.goto(site + prefix + "#resources")
+  await page.reload()
+  await click("下载")
+  await page.locator(`a[href="${objectURL}"]`).waitFor()
+  const save = async (link: typeof download) => {
+    const [file] = await Promise.all([page.waitForEvent("download"), link.click()])
+    assert.equal(file.suggestedFilename(), "星图 资料.tar.gz")
+    assert.equal(await readFile(await file.path(), "utf8"), "demo")
+  }
+  await save(download)
+  truncated = true
+  await download.click()
+  await see("文件大小不符")
+  truncated = false
+  await click("关闭")
+  await page.goto(site + prefix + "#nodes")
+  await click("详情")
+  await save(page.locator(".node-row .btn"))
   await click("关闭")
   await page.goto(site + prefix + "#deploy")
   await page.waitForURL(origin + "#deploy")

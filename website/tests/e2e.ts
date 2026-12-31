@@ -256,8 +256,9 @@ try {
   await click("选择镜像")
   const link = page.locator('a[href*="/v2/objects/demo/"]').first()
   await link.waitFor()
-  const v2 = await fetch((await link.getAttribute("href"))!)
-  assert.equal(createHash("sha256").update(Buffer.from(await v2.arrayBuffer())).digest("hex"), repo.hash)
+  const [saved] = await Promise.all([page.waitForEvent("download"), link.click()])
+  assert.equal(saved.suggestedFilename(), filename)
+  assert.equal(createHash("sha256").update(readFileSync(await saved.path())).digest("hex"), repo.hash)
   assert.equal((await fetch(href)).status, 200)
   console.log("v1 升级入口保留、v2 项目页与对象下载通过")
 } catch (e) {

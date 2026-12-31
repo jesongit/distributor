@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-vue-next"
 import Globe from "./Globe.vue"
+import DownloadLink from "./DownloadLink.vue"
 import { base, catalog, metadata, releaseAsset, endpoint, labels } from "./catalog"
 import { downloadSummary, downloadURL, fileIndexV2 } from "./downloads"
 import type { Config } from "./config"
@@ -189,6 +190,9 @@ const selected = computed(
     options.value.find((s) => s.n.id === preferred.value && s.url) ||
     options.value.find((s) => s.url),
 )
+function mirrorObject(project: Config, node: Config, file?: Config) {
+  return project.latest?.protocol === 2 && node.type !== "github" ? file : undefined
+}
 function nodeInfo(g: Row) {
   item.value = undefined
   detailId.value = g.n.id
@@ -708,12 +712,19 @@ onUnmounted(() => {
             检测文件
           </button>
         </div>
-        <p class="sub" role="status">{{ checks[selected.url] }}</p>
-        <a
+        <p class="sub" role="status">
+          {{ checks[selected.url] }}
+          <span v-if="copied === selected.url && mirrorObject(item.p, selected.n, item.file)">
+            直链以摘要结尾。点击「下载最新版」可保留文件名。
+          </span>
+        </p>
+        <DownloadLink
           v-if="!['缺少文件', '长度不符或未知'].includes(checks[selected.url])"
-          :href="selected.url"
+          :key="selected.url"
+          :url="selected.url"
+          :object="mirrorObject(item.p, selected.n, item.file)"
           class="btn primary space"
-          ><Download />下载最新版</a
+          >下载最新版</DownloadLink
         >
       </template>
       <div v-else class="notice">
@@ -737,7 +748,14 @@ onUnmounted(() => {
           <a class="blue" @click="dialog?.close()" :href="'#projects/' + v.p.id">{{ v.p.name }}</a>
           <div class="sub wraptext">{{ v.p.latest?.version }} · {{ v.file?.path || v.status }}</div>
         </div>
-        <a v-if="v.url" class="btn small" :href="v.url"><Download />下载</a>
+        <DownloadLink
+          v-if="v.url"
+          :key="v.url"
+          :url="v.url"
+          :object="mirrorObject(v.p, nodeDetails.n, v.file)"
+          class="btn small"
+          >下载</DownloadLink
+        >
         <span v-else class="sub">{{ v.status }}</span>
       </div>
       <p v-if="!nodeDetails.items.length" class="sub">暂无绑定项目</p>
