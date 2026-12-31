@@ -1,0 +1,7 @@
+id: ptools-plugins
+name: ptools 官方插件
+description: 在 ptools 插件中心按需安装和更新。离线安装可下载对应的 .ptplugin 文件。
+enabled: true
+source:
+  type: github-release
+  repo: jesongit/ptools-plugins
