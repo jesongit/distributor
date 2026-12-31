@@ -1,0 +1,7 @@
+id: ptools
+name: ptools
+description: Windows 10/11 x64 轻量工具箱，支持快速启动应用、截图标注、贴图和录屏。首次使用请下载 Windows x64 完整 ZIP 包。
+enabled: true
+source:
+  type: github-release
+  repo: jesongit/ptools
