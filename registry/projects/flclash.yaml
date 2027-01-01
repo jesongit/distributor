@@ -1,0 +1,12 @@
+id: flclash
+name: FlClash
+description: 适用于 Android、Windows、macOS 和 Linux 的代理客户端。Windows 安装版选 setup.exe，便携版选 portable.zip。源码（GPL-3.0）见 https://github.com/concord-net/FlClash 的同名版本标签，含子模块。
+enabled: true
+source:
+  type: github-release
+  repo: concord-net/FlClash
+rules:
+  - match: "FlClash-*"
+  # 根目录的 manifest.json 留给 Distributor 的签名清单。
+  - match: manifest.json
+    to: upstream/manifest.json

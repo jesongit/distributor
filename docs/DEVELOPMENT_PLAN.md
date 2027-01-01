@@ -85,3 +85,9 @@ Agent 与对象存储同步全局目录以及全部项目的最新签名清单�
 资源中心、文件列表和节点详情从所选镜像读取 v2 对象，接收完毕并核对大小后，以清单路径的最后一段保存。复制直链仍使用摘要地址。v1 与 GitHub 原始附件继续直接下载。
 
 本地 Edge 复现了浏览器以 64 位摘要命名的问题。修复后，Pages 子路径测试核对了两个下载入口的中文名、空格、复合后缀和内容，并验证截短响应被拒绝。本地 Agent 端到端测试核对了保存的长中文文件名及 SHA-256。站点类型检查、构建和 15 项单测通过。官网通过 main 分支的 [Pages 工作流](../.github/workflows/pages.yml) 部署，无需重新发布资源或升级节点。
+
+## FlClash 正式版分发（2027-01-01）
+
+[项目配置](../registry/projects/flclash.yaml) 跟踪 [concord-net/FlClash 正式版](https://github.com/concord-net/FlClash/releases/latest)。保留 `FlClash-*` 安装包和校验文件。上游 `manifest.json` 原样放在 `upstream/manifest.json`，避开平台保留路径。腾讯云和 R2 沿用全部项目绑定。
+
+本地用独立测试密钥发布 v0.9.7，注册表校验、`verify-dist`、Agent 同步和 `verify` 通过。通过回环 HTTP 下载全部 17 个文件，共 714,669,661 字节，大小和 SHA-256 与 GitHub 附件记录一致。15 个软件包另与上游清单和 SHA256SUMS 核对。已对 `./cmd/...`、`./internal/...`、`./schemas/...` 运行 Go 测试和静态检查，避开本机 `out/` 里的 Go 工具链测试样例。
