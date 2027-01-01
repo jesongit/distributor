@@ -166,7 +166,7 @@ func (p Publisher) pushV2(b bucket, n Node, a *Agent) error {
 		if p.Only != "" && p.Only != id {
 			continue
 		}
-		if err := p.pushObjectsV2(b, a, n.ID, set.snapshots[id], binding.V2Groups[id]); err != nil {
+		if err := p.pushObjectsV2(b, a, n.ID, set.snapshots[id], binding.V2Groups[id], set.catalog.Nodes); err != nil {
 			failures = append(failures, fmt.Errorf("v2 %s: %w", id, err))
 		}
 	}
@@ -188,7 +188,7 @@ func (b bucket) verifyObjects(files []File) error {
 	})
 }
 
-func (p Publisher) pushObjectsV2(b bucket, a *Agent, node string, s v2Snapshot, requested []string) error {
+func (p Publisher) pushObjectsV2(b bucket, a *Agent, node string, s v2Snapshot, requested []string, nodes []Node) error {
 	ref := s.release.ref()
 	id := ref.Project
 	all, groups, e := selectV2(s, requested, p.Policy)
@@ -281,7 +281,7 @@ func (p Publisher) pushObjectsV2(b bucket, a *Agent, node string, s v2Snapshot, 
 			}
 		}
 		stage := filepath.Join(a.Data, "v2-stage", id)
-		if e = a.materialize(need, stage); e != nil {
+		if e = a.materializeV2(need, stage, ref, nodes, node); e != nil {
 			return e
 		}
 		if e = b.upload(stage, "", need.Files); e != nil {

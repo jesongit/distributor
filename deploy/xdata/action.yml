@@ -35,7 +35,7 @@ runs:
       shell: bash
       env:
         FULL: ${{ inputs.full }}
-        DIST_HOSTS: api.github.com,github.com,release-assets.githubusercontent.com,objects.githubusercontent.com,raw.githubusercontent.com
+        DIST_HOSTS: api.github.com,github.com,release-assets.githubusercontent.com,objects.githubusercontent.com,raw.githubusercontent.com,cdn.posase.net,cdn4.posase.net,cdn6.posase.net
         R2_ACCOUNT_ID: ${{ inputs.account }}
         R2_ACCESS_KEY_ID: ${{ inputs.access }}
         R2_SECRET_ACCESS_KEY: ${{ inputs.secret }}

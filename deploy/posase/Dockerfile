@@ -1,5 +1,5 @@
 # Build with deploy/posase as the context. Only the public profile is embedded.
-FROM posase/distributor:v0.4.0@sha256:f3252f31ee8626e745b5d5b2f6a16f95dc3f656bf477a43b896412fb8572d808 AS agent
+FROM posase/distributor:v0.5.0@sha256:059e3c3650df53d24ff8a8300d1a570c4ea1d12acba662d2db7c1c03f64ca525 AS agent
 FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 LABEL org.opencontainers.image.source="https://github.com/jesongit/distributor" \
       org.opencontainers.image.description="Posase Distributor node with optional automatic HTTPS"

@@ -101,6 +101,10 @@ func (p Policy) downloadRoute(u, tmp, hash string, size int64) error {
 	return corrupt
 }
 func (a *Agent) blob(h string, n int64, urls []string, member *zip.File) (string, error) {
+	return a.blobFrom(h, n, urls, member, nil)
+}
+
+func (a *Agent) blobFrom(h string, n int64, urls []string, member *zip.File, peers *v2Peers) (string, error) {
 	file := filepath.Join(a.Data, "cache", h)
 	unlock, e := lock(file + ".lock")
 	if e != nil {
@@ -129,12 +133,7 @@ func (a *Agent) blob(h string, n int64, urls []string, member *zip.File) (string
 			return "", corrupt
 		}
 	} else {
-		e = corrupt
-		for _, u := range urls {
-			if e = a.policy().download(u, tmp, h, n); e == nil {
-				break
-			}
-		}
+		e = peers.fetch(a.policy(), tmp, h, n, urls)
 		if e != nil {
 			return "", e
 		}
@@ -152,6 +151,10 @@ type bundle struct {
 }
 
 func (a *Agent) materialize(m Manifest, stage string) error {
+	return a.materializeFrom(m, stage, nil)
+}
+
+func (a *Agent) materializeFrom(m Manifest, stage string, peers *v2Peers) error {
 	// 每个归档只打开一次，按原成员名取文件。
 	archives := map[string]bundle{}
 	defer func() {
@@ -161,7 +164,7 @@ func (a *Agent) materialize(m Manifest, stage string) error {
 	}()
 	var plain []File
 	link := func(f File, member *zip.File) error {
-		blob, e := a.blob(f.Hash, f.Size, f.Sources, member)
+		blob, e := a.blobFrom(f.Hash, f.Size, f.Sources, member, peers)
 		if e != nil {
 			return e
 		}
@@ -179,7 +182,7 @@ func (a *Agent) materialize(m Manifest, stage string) error {
 		}
 		z, ok := archives[ar.Hash]
 		if !ok {
-			file, e := a.blob(ar.Hash, ar.Size, f.Sources, nil)
+			file, e := a.blobFrom(ar.Hash, ar.Size, f.Sources, nil, peers)
 			if e != nil {
 				return e
 			}

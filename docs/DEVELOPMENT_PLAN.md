@@ -91,3 +91,11 @@ Agent 与对象存储同步全局目录以及全部项目的最新签名清单�
 [项目配置](../registry/projects/flclash.yaml) 跟踪 [concord-net/FlClash 正式版](https://github.com/concord-net/FlClash/releases/latest)。保留 `FlClash-*` 安装包和校验文件。上游 `manifest.json` 原样放在 `upstream/manifest.json`，避开平台保留路径。腾讯云和 R2 沿用全部项目绑定。
 
 本地用独立测试密钥发布 v0.9.7，注册表校验、`verify-dist`、Agent 同步和 `verify` 通过。通过回环 HTTP 下载全部 17 个文件，共 714,669,661 字节，大小和 SHA-256 与 GitHub 附件记录一致。15 个软件包另与上游清单和 SHA256SUMS 核对。已对 `./cmd/...`、`./internal/...`、`./schemas/...` 运行 Go 测试和静态检查，避开本机 `out/` 里的 Go 工具链测试样例。
+
+生产目录修订 15 已发布。腾讯云回源缓慢，使用 R2 补齐未完成的对象，逐个校验后由 Agent 激活。两个节点的全部文件和就绪记录通过核对，官网下载页实测 2 个可用节点，Android ARM64 安装包保留文件名。
+
+## v0.5.0 节点间自动择优（2027-01-01）
+
+Agent 和 S3 推送任务在 v2 同步时按签名绑定和本机允许的主机选择副本。详见[节点间自动择优](V2.md#节点间自动择优)。不改变已发布清单、上游地址或 v1 行为。新增的 `TestV2Peer` 系列覆盖线路选择、错误修订、越权地址、禁止重定向、坏文件回退、归档成员、下载期间就绪、Agent 与测试桶互取。
+
+本地 Windows 专项测试连续 5 轮通过。Linux 容器内 `go test -race -count=1 ./...`、`go vet ./...`、上游轮询 5 项和 R2 17 项 Python 测试通过。双架构镜像已构建，amd64 通过容器双栈同步和离线重建，arm64 使用模拟运行验证版本。独立测试签名的 v0.9.7 快照在空卷上从线上 R2 取得全部 17 个对象并校验通过。

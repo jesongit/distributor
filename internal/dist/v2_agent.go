@@ -380,7 +380,7 @@ func (a *Agent) syncV2() error {
 					continue
 				}
 			}
-			if e := a.installV2(set.snapshots[card.ID], groups); e != nil {
+			if e := a.installV2(set.snapshots[card.ID], groups, best.Nodes); e != nil {
 				errs = append(errs, fmt.Errorf("%s: %w", card.ID, e))
 			}
 		}
@@ -388,7 +388,7 @@ func (a *Agent) syncV2() error {
 	return errors.Join(errs...)
 }
 
-func (a *Agent) installV2(s v2Snapshot, requested []string) error {
+func (a *Agent) installV2(s v2Snapshot, requested []string, nodes []Node) error {
 	ref := s.release.ref()
 	id := ref.Project
 	objects, groups, e := selectV2(s, requested, a.policy())
@@ -425,7 +425,7 @@ func (a *Agent) installV2(s v2Snapshot, requested []string) error {
 		return e
 	}
 	defer os.RemoveAll(tmp)
-	if e = a.materialize(need, tmp); e != nil {
+	if e = a.materializeV2(need, tmp, ref, nodes, a.ID); e != nil {
 		return e
 	}
 	for _, f := range need.Files {

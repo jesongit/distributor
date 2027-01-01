@@ -9,6 +9,7 @@ hosts:
   - raw.githubusercontent.com
   - jesongit.github.io
   - cdn.pid.im
+  - r2.pid.im
   - github.com
   - release-assets.githubusercontent.com
   - objects.githubusercontent.com

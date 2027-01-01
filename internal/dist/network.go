@@ -19,6 +19,8 @@ const maxFile int64 = 16 << 30
 const maxMeta = 32 << 20
 
 type Policy struct {
+	ctx         context.Context
+	noRedirect  bool
 	previous    []File
 	cooldown    *atom.Int64
 	GitHubProxy string
@@ -69,7 +71,7 @@ func (p Policy) client() *http.Client {
 		return nil, denied
 	}}
 	return &http.Client{Transport: tr, Timeout: t, CheckRedirect: func(r *http.Request, via []*http.Request) error {
-		if len(via) > 4 {
+		if p.noRedirect || len(via) > 4 {
 			return denied
 		}
 		u := *r.URL
@@ -110,6 +112,9 @@ func (p Policy) get(u string, header http.Header) (*http.Response, error) {
 	r, e := http.NewRequest("GET", u, nil)
 	if e != nil {
 		return nil, denied
+	}
+	if p.ctx != nil {
+		r = r.WithContext(p.ctx)
 	}
 	for k, v := range header {
 		r.Header[k] = v

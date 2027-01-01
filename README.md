@@ -1,6 +1,8 @@
 # Distributor
 
-**客户端接入**　[多入口下载指南](https://cdn.pid.im/docs/integration/) · [v1 示例](examples/download.mjs)。Agent v0.4.0 和 R2 均提供完整的公开项目目录、节点目录与最新签名清单。客户端可在无法连接官网和 GitHub 时使用任一可达节点启动。
+**客户端接入**　[多入口下载指南](https://cdn.pid.im/docs/integration/) · [v1 示例](examples/download.mjs)。Agent 和 R2 均提供完整的公开项目目录、节点目录与最新签名清单。客户端可在无法连接官网和 GitHub 时使用任一可达节点启动。
+
+**节点同步**　从 v0.5.0 起，Agent 和 S3/R2 推送任务可以从已就绪的其他节点拉取 v2 对象，按实测速度选择线路，失败时回退上游。见[节点间自动择优](docs/V2.md#节点间自动择优)。
 
 用于公开文件的版本发布和镜像。Go 程序负责生成签名清单、拉取快照、静态下载和 S3 推送。Astro、Starlight、Vue 3 共用一个 Pages 站点。GitHub Pages 工作台可直接管理公开仓库。
 
